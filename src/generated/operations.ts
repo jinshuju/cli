@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-11-26';
+export const SPEC_DATE: string | undefined = '2026-12-04';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -30,11 +30,13 @@ export type OperationId =
   | 'createEntryComment'
   | 'createEntryImport'
   | 'createEntryLegacy'
+  | 'createExtendedAttribute'
   | 'createFillFormEntry'
   | 'createFillPseudoFormEntry'
   | 'createFillViewEntry'
   | 'createFolder'
   | 'createForm'
+  | 'createFormCooperatorLink'
   | 'createFormCooperators'
   | 'createFormView'
   | 'createFormWebhook'
@@ -45,6 +47,7 @@ export type OperationId =
   | 'createOpensearchQuery'
   | 'createPseudoForm'
   | 'createPseudoFormsBatch'
+  | 'createRoom'
   | 'createRoutine'
   | 'createSmsSignature'
   | 'createSmsTask'
@@ -56,10 +59,13 @@ export type OperationId =
   | 'createTemplateUsage'
   | 'createWeixinOauthSession'
   | 'deleteCheckinCampaign'
+  | 'deleteEntriesBatch'
   | 'deleteEntry'
   | 'deleteEntryComment'
+  | 'deleteExtendedAttribute'
   | 'deleteForm'
   | 'deleteFormCooperator'
+  | 'deleteFormCooperatorLink'
   | 'deleteFormView'
   | 'deleteFormWebhook'
   | 'deleteMemoryNotes'
@@ -89,6 +95,7 @@ export type OperationId =
   | 'getEmailTask'
   | 'getEntry'
   | 'getEntryImport'
+  | 'getEntryShare'
   | 'getEntryStateFlow'
   | 'getEntryStats'
   | 'getEvaluationSetting'
@@ -101,6 +108,7 @@ export type OperationId =
   | 'getForm'
   | 'getFormSetting'
   | 'getFormView'
+  | 'getFormWxMiniappShareInfo'
   | 'getManuallyCloseRule'
   | 'getMemory'
   | 'getMessage'
@@ -110,6 +118,7 @@ export type OperationId =
   | 'getOpensearchQuery'
   | 'getPublishedArtifact'
   | 'getQuickpaySetting'
+  | 'getRoom'
   | 'getRoutine'
   | 'getSmsTask'
   | 'getTable'
@@ -129,12 +138,15 @@ export type OperationId =
   | 'listEmailTaskActivities'
   | 'listEmailTasks'
   | 'listEntries'
+  | 'listEntryAuditTrails'
   | 'listEntryComments'
   | 'listExtendedAttributes'
   | 'listFieldRules'
   | 'listFieldTypes'
   | 'listFolders'
+  | 'listFormAuditTrails'
   | 'listFormConditionTriggerableFields'
+  | 'listFormCooperatorLinks'
   | 'listFormCooperators'
   | 'listFormPublishedArtifacts'
   | 'listFormViewEntries'
@@ -151,6 +163,8 @@ export type OperationId =
   | 'listOpensearchQuerySuggestions'
   | 'listPseudoForms'
   | 'listRedirectRules'
+  | 'listRoomItems'
+  | 'listRooms'
   | 'listRoutineRuns'
   | 'listRoutines'
   | 'listSmsAuditStatuses'
@@ -159,8 +173,10 @@ export type OperationId =
   | 'listSmsTasks'
   | 'listSmsTemplates'
   | 'listSmtpAccounts'
+  | 'listTableAuditTrails'
   | 'listTableConditionTriggerableFields'
   | 'listTableEntries'
+  | 'listTableEntryAuditTrails'
   | 'listTableEntryComments'
   | 'listTablePublishedArtifacts'
   | 'listTableViewEntries'
@@ -169,6 +185,7 @@ export type OperationId =
   | 'listTradePayouts'
   | 'listTradeRefunds'
   | 'listTradeTransactions'
+  | 'listTrashedForms'
   | 'moveFormToFolder'
   | 'moveTableToFolder'
   | 'patchEntriesBatch'
@@ -187,6 +204,7 @@ export type OperationId =
   | 'resendSmsTask'
   | 'restoreFormPublishedArtifactDataGrant'
   | 'restoreTablePublishedArtifactDataGrant'
+  | 'restoreTrashedForm'
   | 'resumeRoutine'
   | 'revokeFormPublishedArtifactDataGrant'
   | 'revokeTablePublishedArtifactDataGrant'
@@ -195,10 +213,13 @@ export type OperationId =
   | 'searchMySubmittedEntries'
   | 'sendMessage'
   | 'sendSmsTask'
+  | 'shareEntry'
   | 'summarizeEntries'
   | 'summarizeFormViewEntries'
   | 'summarizeTableEntries'
   | 'summarizeTableViewEntries'
+  | 'transferForm'
+  | 'unshareEntry'
   | 'updateAccessPolicy'
   | 'updateCheckinCampaign'
   | 'updateEntry'
@@ -220,6 +241,7 @@ export type OperationId =
   | 'updatePseudoForm'
   | 'updatePublishedArtifact'
   | 'updateQuickpaySetting'
+  | 'updateRoom'
   | 'updateRoutine'
   | 'updateSmsSignature'
   | 'updateSmsTask'
@@ -534,6 +556,22 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
     body: { required: true, content: { 'application/json': { $ref: 'EntryInput' } } }
   },
+  createExtendedAttribute: {
+    method: 'POST',
+    path: '/forms/{form_token}/extended_attributes',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          type: 'object',
+          required: ['value'],
+          properties: { value: { type: 'string', minLength: 1 } },
+          additionalProperties: false
+        }
+      }
+    }
+  },
   createFillFormEntry: {
     method: 'POST',
     path: '/fill/f/{form_token}/entries',
@@ -563,6 +601,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms',
     parameters: [],
     body: { required: true, content: { 'application/json': { $ref: 'FormCreateInput' } } }
+  },
+  createFormCooperatorLink: {
+    method: 'POST',
+    path: '/forms/{form_token}/cooperator_links',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'CooperatorLinkCreateInput' } } }
   },
   createFormCooperators: {
     method: 'POST',
@@ -686,6 +730,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       }
     }
   },
+  createRoom: {
+    method: 'POST',
+    path: '/rooms',
+    parameters: [],
+    body: { required: true, content: { 'application/json': { $ref: 'RoomInput' } } }
+  },
   createRoutine: {
     method: 'POST',
     path: '/routines',
@@ -762,6 +812,29 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/plugins/checkin/campaigns/{id}',
     parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }]
   },
+  deleteEntriesBatch: {
+    method: 'DELETE',
+    path: '/forms/{form_token}/entries/batch',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          type: 'object',
+          required: ['serial_numbers'],
+          properties: {
+            serial_numbers: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 200,
+              items: { type: 'integer', minimum: 1, maximum: 9223372036854776000 }
+            }
+          },
+          additionalProperties: false
+        }
+      }
+    }
+  },
   deleteEntry: {
     method: 'DELETE',
     path: '/forms/{form_token}/entries/{serial_number}',
@@ -779,6 +852,14 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'comment_id', in: 'path', required: true, schema: { type: 'string' } }
     ]
   },
+  deleteExtendedAttribute: {
+    method: 'DELETE',
+    path: '/forms/{form_token}/extended_attributes/{id}',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
+    ]
+  },
   deleteForm: {
     method: 'DELETE',
     path: '/forms/{form_token}',
@@ -790,6 +871,14 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [
       { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
       { name: 'user_id', in: 'path', required: true, schema: { type: 'string', pattern: '^[0-9a-f]{24}$' } }
+    ]
+  },
+  deleteFormCooperatorLink: {
+    method: 'DELETE',
+    path: '/forms/{form_token}/cooperator_links/{token}',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'token', in: 'path', required: true, schema: { type: 'string' } }
     ]
   },
   deleteFormView: {
@@ -1042,6 +1131,14 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
     ]
   },
+  getEntryShare: {
+    method: 'GET',
+    path: '/forms/{form_token}/entries/{serial_number}/share',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'serial_number', in: 'path', required: true, schema: { type: 'integer' } }
+    ]
+  },
   getEntryStateFlow: {
     method: 'GET',
     path: '/forms/{form_token}/entries/{serial_number}/state_flows/{flow}',
@@ -1111,6 +1208,7 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'include_redirect_rules', in: 'query', schema: { type: 'boolean' } },
       { name: 'include_extended_attributes', in: 'query', schema: { type: 'boolean' } },
       { name: 'include_exam_setting', in: 'query', schema: { type: 'boolean' } },
+      { name: 'include_evaluation_setting', in: 'query', schema: { type: 'boolean' } },
       { name: 'include_transactions', in: 'query', schema: { type: 'boolean' } }
     ]
   },
@@ -1126,6 +1224,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
       { name: 'view_token', in: 'path', required: true, schema: { type: 'string' } }
     ]
+  },
+  getFormWxMiniappShareInfo: {
+    method: 'GET',
+    path: '/forms/{form_token}/wx_miniapp_share_info',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   getManuallyCloseRule: {
     method: 'GET',
@@ -1173,6 +1276,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     method: 'GET',
     path: '/forms/{form_token}/quickpay_setting',
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
+  },
+  getRoom: {
+    method: 'GET',
+    path: '/rooms/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   getRoutine: {
     method: 'GET',
@@ -1340,6 +1448,26 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'limit', in: 'query', schema: { type: 'integer' } }
     ]
   },
+  listEntryAuditTrails: {
+    method: 'GET',
+    path: '/forms/{form_token}/entries/{serial_number}/audit_trails',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'serial_number', in: 'path', required: true, schema: { type: 'integer' } },
+      {
+        name: 'operation_type',
+        in: 'query',
+        explode: false,
+        schema: { type: 'array', items: { $ref: 'AuditTrailOperationType' } }
+      },
+      { name: 'created_after', in: 'query', schema: { type: 'string' } },
+      { name: 'created_before', in: 'query', schema: { type: 'string' } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
   listEntryComments: {
     method: 'GET',
     path: '/forms/{form_token}/entries/{serial_number}/comments',
@@ -1372,6 +1500,26 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } }
     ]
   },
+  listFormAuditTrails: {
+    method: 'GET',
+    path: '/forms/{form_token}/audit_trails',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      {
+        name: 'operation_type',
+        in: 'query',
+        explode: false,
+        schema: { type: 'array', items: { $ref: 'AuditTrailOperationType' } }
+      },
+      { name: 'serial_number', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 9223372036854776000 } },
+      { name: 'created_after', in: 'query', schema: { type: 'string' } },
+      { name: 'created_before', in: 'query', schema: { type: 'string' } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
   listFormConditionTriggerableFields: {
     method: 'GET',
     path: '/forms/{form_token}/condition_triggerable_fields',
@@ -1379,6 +1527,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
       { name: 'fields_context', in: 'query', schema: { type: 'string', enum: ['routine'] } }
     ]
+  },
+  listFormCooperatorLinks: {
+    method: 'GET',
+    path: '/forms/{form_token}/cooperator_links',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   listFormCooperators: {
     method: 'GET',
@@ -1553,6 +1706,28 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms/{form_token}/redirect_rules',
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
   },
+  listRoomItems: {
+    method: 'GET',
+    path: '/rooms/{token}/items',
+    parameters: [
+      { name: 'token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'dataset', in: 'query', schema: { type: 'string' } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
+  listRooms: {
+    method: 'GET',
+    path: '/rooms',
+    parameters: [
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
   listRoutineRuns: {
     method: 'GET',
     path: '/routines/{routine_id}/runs',
@@ -1650,6 +1825,40 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     ]
   },
   listSmtpAccounts: { method: 'GET', path: '/smtp_accounts', parameters: [] },
+  listTableAuditTrails: {
+    method: 'GET',
+    path: '/tables/{table_token}/audit_trails',
+    parameters: [
+      { name: 'table_token', in: 'path', required: true, schema: { type: 'string' } },
+      {
+        name: 'operation_type',
+        in: 'query',
+        explode: false,
+        schema: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: [
+              'entry_destroy',
+              'entry_restore',
+              'entry_update',
+              'field_type_change',
+              'field_destroy',
+              'choice_destroy',
+              'entry_import'
+            ]
+          }
+        }
+      },
+      { name: 'serial_number', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 9223372036854776000 } },
+      { name: 'created_after', in: 'query', schema: { type: 'string' } },
+      { name: 'created_before', in: 'query', schema: { type: 'string' } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
   listTableConditionTriggerableFields: {
     method: 'GET',
     path: '/tables/{table_token}/condition_triggerable_fields',
@@ -1683,6 +1892,40 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } },
       { name: 'include_labels', in: 'query', schema: { type: 'boolean' } },
       { name: 'limit', in: 'query', schema: { type: 'integer' } }
+    ]
+  },
+  listTableEntryAuditTrails: {
+    method: 'GET',
+    path: '/tables/{table_token}/entries/{serial_number}/audit_trails',
+    parameters: [
+      { name: 'table_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'serial_number', in: 'path', required: true, schema: { type: 'integer' } },
+      {
+        name: 'operation_type',
+        in: 'query',
+        explode: false,
+        schema: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: [
+              'entry_destroy',
+              'entry_restore',
+              'entry_update',
+              'field_type_change',
+              'field_destroy',
+              'choice_destroy',
+              'entry_import'
+            ]
+          }
+        }
+      },
+      { name: 'created_after', in: 'query', schema: { type: 'string' } },
+      { name: 'created_before', in: 'query', schema: { type: 'string' } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
     ]
   },
   listTableEntryComments: {
@@ -1792,6 +2035,17 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'limit', in: 'query', schema: { type: 'integer' } },
       { name: 'next', in: 'query', schema: { type: 'integer' } },
       { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } }
+    ]
+  },
+  listTrashedForms: {
+    method: 'GET',
+    path: '/trashed_forms',
+    parameters: [
+      { name: 'kind', in: 'query', schema: { type: 'string', enum: ['form', 'table'] } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
     ]
   },
   moveFormToFolder: {
@@ -1988,6 +2242,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'published_artifact_token', in: 'path', required: true, schema: { type: 'string' } }
     ]
   },
+  restoreTrashedForm: {
+    method: 'POST',
+    path: '/trashed_forms/{form_token}/restore',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
+  },
   resumeRoutine: {
     method: 'POST',
     path: '/routines/{routine_id}/resume',
@@ -2049,6 +2308,14 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [
       { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
       { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
+    ]
+  },
+  shareEntry: {
+    method: 'POST',
+    path: '/forms/{form_token}/entries/{serial_number}/share',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'serial_number', in: 'path', required: true, schema: { type: 'integer' } }
     ]
   },
   summarizeEntries: {
@@ -2115,6 +2382,20 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
         schema: { type: 'array', items: { $ref: 'ScopeCondition' } }
       },
       { name: 'keyword', in: 'query', schema: { type: 'string', maxLength: 200 } }
+    ]
+  },
+  transferForm: {
+    method: 'PATCH',
+    path: '/forms/{form_token}/owner',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'FormOwnerUpdateInput' } } }
+  },
+  unshareEntry: {
+    method: 'DELETE',
+    path: '/forms/{form_token}/entries/{serial_number}/share',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'serial_number', in: 'path', required: true, schema: { type: 'integer' } }
     ]
   },
   updateAccessPolicy: {
@@ -2312,6 +2593,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms/{form_token}/quickpay_setting',
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
     body: { required: true, content: { 'application/json': { $ref: 'QuickpaySettingInput' } } }
+  },
+  updateRoom: {
+    method: 'PATCH',
+    path: '/rooms/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'RoomUpdateInput' } } }
   },
   updateRoutine: {
     method: 'PATCH',
@@ -2545,7 +2832,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       changeable: { type: ['object', 'null'], additionalProperties: { type: 'boolean' } },
       enable_auto_position: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 2, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   AggregateDimension: {
@@ -2617,7 +2907,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         if: { properties: { type: { const: 'custom' } }, required: ['type'] },
         then: { required: ['value'], properties: { value: { minItems: 1 } } }
       },
-      mobile_camera_only: { type: 'boolean' }
+      mobile_camera_only: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   AttachmentFieldInput: {
@@ -2645,7 +2936,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         if: { properties: { type: { const: 'custom' } }, required: ['type'] },
         then: { required: ['value'], properties: { value: { minItems: 1 } } }
       },
-      mobile_camera_only: { type: 'boolean' }
+      mobile_camera_only: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   AudioFieldInput: {
@@ -2661,8 +2955,28 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       private: { type: 'boolean' },
       required: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
-      max_duration: { type: ['integer', 'null'], minimum: 1, maximum: 5 }
+      max_duration: { type: ['integer', 'null'], minimum: 1, maximum: 5 },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
+  },
+  AuditTrailOperationType: {
+    type: 'string',
+    enum: [
+      'entry_destroy',
+      'entry_restore',
+      'entry_update',
+      'field_type_change',
+      'field_destroy',
+      'choice_destroy',
+      'goods_spec_destroy',
+      'reservation_item_destroy',
+      'reservation_cancel',
+      'red_envelope_audit',
+      'wheel_fortune_audit',
+      'entry_import',
+      'entry_clear'
+    ]
   },
   AutoCountGenCodeRuleInput: {
     type: 'object',
@@ -2707,6 +3021,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         ]
       },
       custom_validation_regex: { type: ['string', 'null'] },
+      limit_hint: { type: ['string', 'null'] },
+      cache_data: { type: 'boolean' },
       api_code_alias: { type: ['string', 'null'] }
     }
   },
@@ -2720,7 +3036,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       cid: { type: 'string' },
       notes: { type: ['string', 'null'] },
       private: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 }
+      position: { type: 'integer', minimum: 0 },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   CascadeChoiceInput: {
@@ -2733,6 +3050,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       api_code: { type: 'string' },
       quota: { type: 'integer', minimum: 0 },
       operand_value: { type: 'number' },
+      hidden: { type: 'boolean' },
       sub_choices: { type: 'array', items: { $ref: 'CascadeChoiceInput' } }
     }
   },
@@ -2751,14 +3069,29 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: 'integer', minimum: 0 },
       choices: { type: 'array', minItems: 1, items: { $ref: 'CascadeChoiceInput' } },
       levels: { type: ['integer', 'null'], minimum: 2, maximum: 4 },
+      prompt: { type: ['string', 'null'] },
+      prompts: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          level_1: { type: ['string', 'null'] },
+          level_2: { type: ['string', 'null'] },
+          level_3: { type: ['string', 'null'] },
+          level_4: { type: ['string', 'null'] }
+        }
+      },
       random_choices: { type: 'boolean' },
       calculable: { type: 'boolean' },
       hide_choice_when_quota_empty: { type: 'boolean' },
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   CheckBoxColumnInput: {
@@ -2780,8 +3113,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -2808,17 +3144,24 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       calculable: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
       presentation_style: { type: ['string', 'null'], enum: ['list', 'dropdown', null] },
+      prompt: { type: ['string', 'null'] },
       random_choices: { type: 'boolean' },
+      display_entry_counts_per_choice: { type: 'boolean' },
       minimum_length: { type: ['integer', 'null'], minimum: 0 },
       maximum_length: { type: ['integer', 'null'], minimum: 0 },
       hide_choice_when_quota_empty: { type: 'boolean' },
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       with_exclusive_choice: { type: 'boolean' },
       exclusive_choice_api_codes: { type: 'array', items: { type: 'string' } },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -2908,6 +3251,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota: { type: 'integer', minimum: 0 },
       operand_value: { type: 'number' },
       selected: { type: 'boolean' },
+      hidden: { type: 'boolean' },
       description_text: { type: ['string', 'null'] },
       description_url: { type: ['string', 'null'] },
       is_other: { type: 'boolean' },
@@ -2922,7 +3266,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     required: ['field_api_code'],
     properties: {
       field_api_code: { type: 'string' },
-      add: { type: 'array', items: { anyOf: [{ $ref: 'ChoiceInput' }, { $ref: 'ImageChoiceInput' }] } },
+      add: {
+        type: 'array',
+        items: { anyOf: [{ $ref: 'ChoiceInput' }, { $ref: 'LikertChoiceInput' }, { $ref: 'ImageChoiceInput' }] }
+      },
       remove: {
         type: 'array',
         items: { oneOf: [{ type: 'string' }, { type: 'object', properties: { api_code: { type: 'string' } } }] }
@@ -2937,14 +3284,19 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
             value: { type: 'string' },
             operand_value: { type: ['number', 'null'] },
             selected: { type: 'boolean' },
+            hidden: { type: 'boolean' },
             quota: { type: ['integer', 'null'], minimum: 0 },
+            maximum_frequency: { type: ['integer', 'null'], minimum: 1 },
             recover_quota: { type: 'integer', minimum: 1 },
             description_text: { type: ['string', 'null'] },
             description_url: { type: ['string', 'null'] },
             allow_extended_text: { type: 'boolean' },
             extended_text_required: { type: 'boolean' },
             extended_text_placeholder: { type: ['string', 'null'], maxLength: 500 },
-            position: { type: 'integer', minimum: 0 }
+            position: { type: 'integer', minimum: 0 },
+            image_url: { type: 'string' },
+            image_base64: { type: 'string' },
+            attachment_id: { type: 'string' }
           },
           additionalProperties: false
         }
@@ -2958,6 +3310,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     properties: {
       user_ids: { type: 'array', minItems: 1, maxItems: 100, items: { type: 'string', pattern: '^[0-9a-f]{24}$' } },
       role: { type: 'string', enum: ['manager', 'data_maintainer', 'data_viewer'] }
+    },
+    additionalProperties: false
+  },
+  CooperatorLinkCreateInput: {
+    type: 'object',
+    required: ['role'],
+    properties: {
+      role: { type: 'string', enum: ['manager', 'data_maintainer', 'data_viewer'] },
+      user_role: { type: 'string', enum: ['external', 'admin', 'worker', 'outworker'] }
     },
     additionalProperties: false
   },
@@ -3008,7 +3369,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       predefined_value: { type: ['string', 'null'] },
       precision: { type: ['string', 'null'], enum: ['month', 'day', 'minute', 'second', null] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   DateTimeFieldInput: {
@@ -3028,8 +3391,13 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       precision: { type: ['string', 'null'], enum: ['month', 'day', 'minute', 'second', null] },
       start_date: { type: ['string', 'null'] },
       end_date: { type: ['string', 'null'] },
+      as_age: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   DepartmentInput: {
@@ -3054,8 +3422,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -3077,7 +3449,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           'MobileField',
           'CheckBox',
           'DropDown',
+          'CascadeDropDown',
           'NumberField',
+          'FormulaField',
           'DateTimeField',
           'TimeField',
           'AttachmentField',
@@ -3088,8 +3462,60 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       label: { type: 'string', pattern: '\\S' },
       api_code: { type: 'string' },
       cid: { type: 'string' },
-      choices: { type: 'array', items: { $ref: 'ChoiceInput' } }
-    }
+      choices: { type: 'array', items: { anyOf: [{ $ref: 'ChoiceInput' }, { $ref: 'CascadeChoiceInput' }] } },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      as_age: { type: ['boolean', 'null'] },
+      private: { type: 'boolean' },
+      predefined_value: { type: ['string', 'number', 'null'] },
+      placeholder: { type: ['string', 'null'] },
+      minimum_length: { type: ['integer', 'null'], minimum: 0, maximum: 300 },
+      maximum_length: { type: ['integer', 'null'], minimum: 0, maximum: 300 },
+      range_min: { type: ['number', 'null'] },
+      range_max: { type: ['number', 'null'] },
+      precision: { type: ['string', 'null'], enum: ['month', 'day', 'minute', 'second', null] },
+      start_date: { type: ['string', 'null'] },
+      end_date: { type: ['string', 'null'] },
+      min_age: { type: ['integer', 'null'], minimum: 0, maximum: 120 },
+      max_age: { type: ['integer', 'null'], minimum: 0, maximum: 120 },
+      max_size: { type: ['number', 'null'], minimum: 0.01, maximum: 500, multipleOf: 0.01 },
+      max_file_quantity: { type: ['integer', 'null'], minimum: 1, maximum: 15 },
+      media_type: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        properties: {
+          type: { type: 'string', enum: ['unlimited', 'doc', 'image', 'video', 'audio', 'compress', 'custom'] },
+          value: { type: 'array', items: { type: 'string' } }
+        },
+        if: { properties: { type: { const: 'custom' } }, required: ['type'] },
+        then: { required: ['value'], properties: { value: { minItems: 1 } } }
+      },
+      include_second: { type: 'boolean' },
+      calculable: { type: 'boolean' },
+      prompt: { type: ['string', 'null'] },
+      levels: { type: ['integer', 'null'], minimum: 2, maximum: 4 },
+      formula: { type: 'string' },
+      formula_display: { type: 'string' },
+      result_display_type: { type: ['string', 'null'], enum: ['string', 'numeric', 'datetime', 'boolean', null] },
+      result_display_as_date: { type: 'boolean' }
+    },
+    allOf: [
+      {
+        if: {
+          properties: { calculable: { const: true }, type: { not: { const: 'CascadeDropDown' } } },
+          required: ['calculable']
+        },
+        then: { properties: { choices: { items: { required: ['operand_value'] } } } }
+      },
+      {
+        if: { properties: { type: { enum: ['TextField', 'TextArea', 'MobileField'] } }, required: ['type'] },
+        then: { properties: { predefined_value: { type: ['string', 'null'] } } }
+      },
+      {
+        if: { properties: { type: { const: 'CascadeDropDown' } }, required: ['type'] },
+        then: { properties: { choices: { items: { $ref: 'CascadeChoiceInput' } } } },
+        else: { properties: { choices: { items: { $ref: 'ChoiceInput' } } } }
+      }
+    ]
   },
   DingTalkMessageChannelInput: {
     type: 'object',
@@ -3133,13 +3559,18 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       other_choice_required: { type: 'boolean' },
       choices: { type: 'array', minItems: 1, items: { $ref: 'ChoiceInput' }, maxItems: 1000 },
       calculable: { type: 'boolean' },
+      prompt: { type: ['string', 'null'] },
       random_choices: { type: 'boolean' },
       hide_choice_when_quota_empty: { type: 'boolean' },
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -3164,16 +3595,21 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       other_choice_required: { type: 'boolean' },
       choices: { type: 'array', minItems: 1, items: { $ref: 'ChoiceInput' }, maxItems: 1000 },
       calculable: { type: 'boolean' },
+      prompt: { type: ['string', 'null'] },
       random_choices: { type: 'boolean' },
       hide_choice_when_quota_empty: { type: 'boolean' },
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
       start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -3203,7 +3639,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       customized_validation_message: { type: ['string', 'null'], maxLength: 50 },
       private: { type: 'boolean' },
       required: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 }
+      position: { type: 'integer', minimum: 0 },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   EmailFieldColumnInput: {
@@ -3219,7 +3657,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: 'integer', minimum: 0 },
       placeholder: { type: ['string', 'null'] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   EmailFieldInput: {
@@ -3238,7 +3678,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       unique: { type: 'boolean' },
       placeholder: { type: ['string', 'null'] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   EmailMessageChannelInput: {
@@ -3291,6 +3734,38 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       smtp_account_id: { type: 'string' },
       subject: { type: 'string' },
       content: { type: 'string' }
+    },
+    additionalProperties: false
+  },
+  EndingActionsDisplayOrderInput: {
+    type: 'object',
+    properties: {
+      show_message_page: {
+        type: 'array',
+        uniqueItems: true,
+        items: {
+          type: 'string',
+          enum: [
+            'success_message',
+            'serial_number',
+            'filled_entry',
+            'fill_again',
+            'login_button',
+            'gen_code',
+            'certificate'
+          ]
+        }
+      },
+      show_exam_score: {
+        type: 'array',
+        uniqueItems: true,
+        items: { type: 'string', enum: ['exam_info', 'exam_filled_entry', 'gen_code', 'certificate'] }
+      },
+      show_evaluation_reports: {
+        type: 'array',
+        uniqueItems: true,
+        items: { type: 'string', enum: ['reports', 'radar_chart'] }
+      }
     },
     additionalProperties: false
   },
@@ -3512,9 +3987,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       show_report_radar: { type: 'boolean' },
       show_indicator_comments: { type: 'boolean' },
       show_comments: { type: 'boolean' },
+      show_timeout: { type: 'boolean' },
+      limited_time: { type: 'integer', minimum: 1, maximum: 9999 },
       need_attention: { type: 'string' },
       show_dispatcher_structure: { type: 'boolean' },
       show_question_settings_structure: { type: 'boolean' },
+      start_to_answer_button_text: { type: 'string', maxLength: 10 },
       success_message_rich_text: { type: 'string' },
       evaluation_comments: { type: 'array', items: { $ref: 'FormEvaluationCommentInput' } },
       indicator_setting: {
@@ -3553,6 +4031,40 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           }
         },
         additionalProperties: false
+      },
+      random_questions: {
+        type: 'object',
+        properties: {
+          enabled: { type: 'boolean' },
+          mode: { type: 'string', enum: ['by_type', 'from_all'] },
+          count: { type: 'integer', minimum: 1 },
+          question_types: {
+            type: 'array',
+            minItems: 1,
+            items: {
+              type: 'object',
+              required: ['question_type', 'count'],
+              properties: {
+                question_type: {
+                  type: 'string',
+                  enum: ['single_select_only_fields', 'multi_select_fields', 'analytics_fields', 'matrix_fields']
+                },
+                count: { type: 'integer', minimum: 0 }
+              },
+              additionalProperties: false
+            }
+          },
+          shuffle: { type: 'boolean' }
+        },
+        additionalProperties: false,
+        allOf: [
+          { if: { properties: { enabled: { const: true } }, required: ['enabled'] }, then: { required: ['mode'] } },
+          {
+            if: { properties: { mode: { const: 'by_type' } }, required: ['mode'] },
+            then: { required: ['question_types'] }
+          },
+          { if: { properties: { mode: { const: 'from_all' } }, required: ['mode'] }, then: { required: ['count'] } }
+        ]
       },
       anti_cheating: { $ref: 'AntiCheatingSettingInput' }
     },
@@ -3736,6 +4248,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       need_attention: { type: 'string' },
       show_dispatcher_structure: { type: 'boolean' },
       show_question_settings_structure: { type: 'boolean' },
+      start_to_answer_button_text: { type: 'string', maxLength: 10 },
       success_message_rich_text: { type: 'string' },
       interval_comments: { type: 'array', items: { $ref: 'FormIntervalCommentInput' } },
       random_questions: {
@@ -3815,7 +4328,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       attachment_id: { type: 'string' },
       image_url: { type: ['string', 'null'] },
       sub_choices: { type: 'array', items: { $ref: 'FieldChoiceInput' } },
-      name: { type: 'string' }
+      name: { type: 'string' },
+      maximum_frequency: { type: ['integer', 'null'], minimum: 1 }
     }
   },
   FieldDataCheck: {
@@ -3860,12 +4374,48 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       label: { type: ['string', 'null'] },
       choices: { type: 'array', items: { $ref: 'FieldChoiceInput' } },
       cid: { type: 'string' },
-      notes: { type: ['string', 'null'] },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      as_age: { type: ['boolean', 'null'] },
       private: { type: 'boolean' },
-      predefined_value: {},
+      predefined_value: { type: ['string', 'number', 'object', 'null'] },
       placeholder: { type: ['string', 'null'] },
       minimum_length: { type: ['integer', 'null'] },
       maximum_length: { type: ['integer', 'null'] },
+      range_min: { type: ['number', 'null'] },
+      range_max: { type: ['number', 'null'] },
+      precision: {
+        anyOf: [
+          { type: ['string', 'null'], enum: ['month', 'day', 'minute', 'second', null] },
+          { type: 'integer' },
+          { type: 'null' }
+        ]
+      },
+      start_date: { type: ['string', 'null'] },
+      end_date: { type: ['string', 'null'] },
+      min_age: { type: ['integer', 'null'] },
+      max_age: { type: ['integer', 'null'] },
+      max_size: { type: ['number', 'null'] },
+      max_file_quantity: { type: ['integer', 'null'] },
+      media_type: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        properties: {
+          type: { type: 'string', enum: ['unlimited', 'doc', 'image', 'video', 'audio', 'compress', 'custom'] },
+          value: { type: 'array', items: { type: 'string' } }
+        },
+        if: { properties: { type: { const: 'custom' } }, required: ['type'] },
+        then: { required: ['value'], properties: { value: { minItems: 1 } } }
+      },
+      include_second: { type: 'boolean' },
+      calculable: { type: 'boolean' },
+      prompt: { type: ['string', 'null'] },
+      levels: { type: ['integer', 'null'] },
+      formula: { type: 'string' },
+      formula_display: { type: 'string' },
+      result_display_type: { type: ['string', 'null'], enum: ['string', 'numeric', 'datetime', 'boolean', null] },
+      result_display_as_date: { type: 'boolean' },
+      api_code_alias: { type: ['string', 'null'] },
+      notes: { type: ['string', 'null'] },
       scannable: { type: 'boolean' },
       access_control_list_limit: { type: 'boolean' },
       access_control_type: { type: ['string', 'null'], enum: ['white', 'black', null] },
@@ -3883,9 +4433,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         ]
       },
       custom_validation_regex: { type: ['string', 'null'] },
-      api_code_alias: { type: ['string', 'null'] },
+      cache_data: { type: 'boolean' },
       sms_verification: { type: 'boolean' },
-      calculable: { type: 'boolean' },
+      intl_mobile_no: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
       presentation_style: { type: ['string', 'null'], enum: ['list', 'dropdown', null] },
       random_choices: { type: 'boolean' },
@@ -3893,43 +4443,22 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
-      levels: { type: ['integer', 'null'] },
-      range_min: { type: ['number', 'null'] },
-      range_max: { type: ['number', 'null'] },
-      precision: {
-        anyOf: [
-          { type: 'integer', minimum: 0, maximum: 14 },
-          { type: 'string', enum: ['month', 'day', 'minute', 'second'] },
-          { type: 'null' }
-        ]
-      },
+      quota_recoverable: { type: 'boolean' },
+      prompts: { type: 'object', additionalProperties: { type: ['string', 'null'] } },
       display_as_percentage: { type: 'boolean' },
       thousands_separator: { type: 'boolean' },
       icon_type: {
         type: ['string', 'null'],
         enum: ['none', 'number-2', 'dollar1', 'cny1', 'formula-2', 'date-2', 'sum', 'text2', null]
       },
-      formula: { type: ['string', 'null'] },
-      formula_display: { type: ['string', 'null'] },
-      result_display_type: { type: ['string', 'null'], enum: ['string', 'numeric', 'datetime', 'boolean', null] },
-      result_display_as_date: { type: 'boolean' },
-      start_date: { type: ['string', 'null'] },
-      end_date: { type: ['string', 'null'] },
-      include_second: { type: 'boolean' },
-      max_size: { type: ['number', 'null'] },
-      max_file_quantity: { type: ['integer', 'null'] },
-      media_type: {
-        type: ['object', 'null'],
-        additionalProperties: false,
-        properties: {
-          type: { type: 'string', enum: ['unlimited', 'doc', 'image', 'video', 'audio', 'compress', 'custom'] },
-          value: { type: 'array', items: { type: 'string' } }
-        },
-        if: { properties: { type: { const: 'custom' } }, required: ['type'] },
-        then: { required: ['value'], properties: { value: { minItems: 1 } } }
-      },
       mobile_camera_only: { type: 'boolean' }
-    }
+    },
+    allOf: [
+      {
+        if: { properties: { type: { enum: ['TextField', 'TextArea', 'MobileField'] } }, required: ['type'] },
+        then: { properties: { predefined_value: { type: ['string', 'null'] } } }
+      }
+    ]
   },
   FieldInput: {
     type: 'object',
@@ -4189,33 +4718,43 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       choices: { type: 'array', items: { $ref: 'FieldChoiceInput' } },
       dimensions: { type: 'array', items: { $ref: 'FieldDimensionInput' } },
       statements: { type: 'array', items: { $ref: 'StatementInput' } },
+      statement_choice_quotas: { type: 'array', items: { $ref: 'StatementChoiceQuotaInput' } },
       goods_items: { type: 'array', items: { $ref: 'GoodsItemUpdateInput' } },
       reservation_items: { type: 'array', items: { $ref: 'ReservationItemInput' } },
       buttons: { type: 'array', minItems: 1, items: { $ref: 'WidgetButtonItemInput' } },
       segments: { type: 'array', minItems: 1, items: { $ref: 'SequenceSegmentInput' } },
       display_field_api_codes: { type: 'array', maxItems: 20, items: { type: 'string' } },
       masked_display_field_api_codes: { type: 'array', maxItems: 20, items: { type: 'string' } },
+      prompts: { type: 'object', additionalProperties: { type: ['string', 'null'] } },
+      sms_verification: { type: 'boolean' },
       init_row_length: { type: 'integer', minimum: 1 },
       widget_images: { type: 'array', items: { $ref: 'WidgetImageInput' } },
       answers: { type: 'array', items: { $ref: 'AnswerInput' } },
       answer_setting_mode: { type: ['string', 'null'], enum: ['absolute', 'partial_absolute', 'relative', null] },
       answer_explanation: { type: ['string', 'null'] },
       api_code_alias: { type: ['string', 'null'] },
+      raw_label: { type: ['string', 'null'] },
       analytics: { anyOf: [{ $ref: 'FieldAnalytics' }, { type: 'null' }] },
       calculable: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
       random_choices: { type: 'boolean' },
+      display_entry_counts_per_choice: { type: 'boolean' },
       hide_choice_when_quota_empty: { type: 'boolean' },
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
       start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       presentation_style: { type: ['string', 'null'], enum: ['list', 'dropdown', null] },
+      prompt: { type: ['string', 'null'] },
       minimum_length: { type: ['integer', 'null'], minimum: 0 },
       maximum_length: { type: ['integer', 'null'], minimum: 0 },
       with_exclusive_choice: { type: 'boolean' },
       exclusive_choice_api_codes: { type: 'array', items: { type: 'string' } },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
       predefined_value: {},
       placeholder: { type: ['string', 'null'] },
       scannable: { type: 'boolean' },
@@ -4235,7 +4774,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         ]
       },
       custom_validation_regex: { type: ['string', 'null'], maxLength: 1215 },
-      sms_verification: { type: 'boolean' },
+      intl_mobile_no: { type: 'boolean' },
+      min_age: { type: ['integer', 'null'] },
+      max_age: { type: ['integer', 'null'] },
       range_min: { type: ['number', 'null'] },
       range_max: { type: ['number', 'null'] },
       precision: {
@@ -4256,6 +4797,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       },
       start_date: { type: ['string', 'null'] },
       end_date: { type: ['string', 'null'] },
+      as_age: { type: 'boolean' },
       changeable: { type: ['object', 'null'], additionalProperties: { type: 'boolean' } },
       enable_auto_position: { type: 'boolean' },
       max_size: { type: ['number', 'null'], minimum: 0.01, maximum: 500, multipleOf: 0.01 },
@@ -4271,8 +4813,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         then: { required: ['value'], properties: { value: { minItems: 1 } } }
       },
       mobile_camera_only: { type: 'boolean' },
-      minimum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
-      maximum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
+      localizable_on_mobile: { type: 'boolean' },
+      minimum_ratings_display_text: { type: ['string', 'null'] },
+      maximum_ratings_display_text: { type: ['string', 'null'] },
       rating_type: { type: ['string', 'null'] },
       include_second: { type: 'boolean' },
       max_duration: { type: ['integer', 'null'], minimum: 1, maximum: 5 },
@@ -4281,6 +4824,39 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       likert_choice_style: { type: ['string', 'null'], enum: ['single', 'multiple', null] },
       unit: { type: ['string', 'null'], maxLength: 2 },
       columns_on_mobile: { type: ['integer', 'null'], minimum: 1, maximum: 2 },
+      goods_preferential_type: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['name'],
+        properties: {
+          name: { type: 'string', enum: ['early_bird', 'buy_more'] },
+          end_time: { type: 'string' },
+          min_count: { type: 'integer', minimum: 1, maximum: 10000 }
+        },
+        allOf: [
+          { if: { properties: { name: { const: 'early_bird' } } }, then: { required: ['end_time'] } },
+          { if: { properties: { name: { const: 'buy_more' } } }, then: { required: ['min_count'] } }
+        ]
+      },
+      goods_preferential_case: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['name', 'discount'],
+        properties: {
+          name: { type: 'string', enum: ['discount_sale', 'fixed_sale'] },
+          discount: { type: 'number', minimum: 0 }
+        },
+        allOf: [
+          {
+            if: { properties: { name: { const: 'discount_sale' } } },
+            then: { properties: { discount: { maximum: 100, multipleOf: 1 } } }
+          },
+          {
+            if: { properties: { name: { const: 'fixed_sale' } } },
+            then: { properties: { discount: { multipleOf: 0.01 } } }
+          }
+        ]
+      },
       formula: { type: ['string', 'null'] },
       formula_display: { type: ['string', 'null'] },
       result_display_type: { type: ['string', 'null'], enum: ['string', 'numeric', 'datetime', 'boolean', null] },
@@ -4336,7 +4912,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       source_field_api_code: { type: ['string', 'null'] },
       aggregation: { type: ['string', 'null'], enum: ['sum', 'count', 'avg', 'max', 'min', null] },
       show_split_line: { type: 'boolean' },
-      show_part_description: { type: 'boolean' },
       disable_previous_page: { type: 'boolean' },
       previous_page_text: { type: ['string', 'null'] },
       next_page_text: { type: ['string', 'null'] },
@@ -4355,8 +4930,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       longitude: { type: ['number', 'null'] },
       latitude: { type: ['number', 'null'] },
       entries_init_number: { type: ['integer', 'null'], minimum: 0 },
-      entries_number_visible: { type: 'boolean' },
-      highlight_color: { type: ['string', 'null'] }
+      entries_number_visible: { type: 'boolean' }
     },
     allOf: [
       {
@@ -4413,9 +4987,13 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       custom_validation_regex: { type: ['string', 'null'], maxLength: 1215 },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
       start_new_row: { type: 'boolean' },
-      answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' }, maxItems: 1 },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -4453,9 +5031,13 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       icon_type: { type: ['string', 'null'], enum: ['none', 'number-2', 'dollar1', 'cny1', null] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
       start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
-      answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_setting_mode: { type: 'string', enum: ['absolute'] },
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -4509,6 +5091,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       unique: { type: 'boolean' },
       display_field_api_codes: { type: 'array', maxItems: 20, items: { type: 'string' } },
       masked_display_field_api_codes: { type: 'array', maxItems: 20, items: { type: 'string' } },
+      prompts: { type: 'object', additionalProperties: { type: ['string', 'null'] } },
       associated_form_token: { type: 'string' },
       associated_field_api_codes: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' } },
       privacy_safe: { type: 'boolean' },
@@ -4550,8 +5133,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           }
         }
       },
+      sms_verification: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   FormCreateConstraints: {
@@ -4613,6 +5200,29 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     allOf: [{ $ref: 'FormCreateConstraints' }]
   },
+  FormCurrency: {
+    type: 'string',
+    enum: [
+      'CNY',
+      'USD',
+      'HKD',
+      'TWD',
+      'CAD',
+      'JPY',
+      'AUD',
+      'INR',
+      'EUR',
+      'GBP',
+      'BRL',
+      'KRW',
+      'MXN',
+      'NOK',
+      'NZD',
+      'SGD',
+      'THB',
+      'ZAR'
+    ]
+  },
   FormEvaluationCommentInput: {
     type: 'object',
     properties: {
@@ -4672,10 +5282,17 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     properties: { open: { oneOf: [{ type: 'boolean' }, { type: 'string', enum: ['true', 'false'] }] } },
     additionalProperties: false
   },
+  FormOwnerUpdateInput: {
+    type: 'object',
+    required: ['user_id'],
+    properties: { user_id: { type: 'string', pattern: '^[0-9a-f]{24}$' } },
+    additionalProperties: false
+  },
   FormSettingInput: {
     type: 'object',
     properties: {
       success_message: { type: 'string', maxLength: 2000 },
+      success_description: { type: 'string' },
       success_message_rich_text: { type: 'string' },
       success_message_style: { type: 'string', enum: ['text', 'rich_text', 'distribution_poster', 'certificate'] },
       enable_qrcode: { type: 'boolean' },
@@ -4683,15 +5300,20 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       success_redirect_url: { type: 'string' },
       success_redirect_fields: { type: 'array', items: { type: 'string' } },
       show_entry_on_success: { type: 'boolean' },
-      show_entry_on_success_button_text: { type: 'string' },
+      show_entry_on_success_button_text: { type: ['string', 'null'] },
       edit_entry_on_success: { type: 'boolean' },
       show_serial_number_on_success: { type: 'boolean' },
+      ending_actions_display_order: { $ref: 'EndingActionsDisplayOrderInput' },
       show_submit_again: { type: 'boolean' },
       hide_login_and_signup: { type: 'boolean' },
       show_close_count_down: { type: 'boolean' },
       show_form_when_unavailable: { type: 'boolean' },
       show_field_number: { type: 'boolean' },
       show_progress: { type: 'boolean' },
+      enable_smart_fill: { type: 'boolean' },
+      enable_captcha: { type: 'boolean' },
+      weixin_hide_option_menu: { type: 'boolean' },
+      enable_recovery: { type: 'boolean' },
       password_required: { type: 'boolean' },
       access_password: { type: 'string' },
       allowed_audience: {
@@ -4726,8 +5348,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       gen_code_format: { type: 'string', enum: ['d8', 'd12', 'custom'] },
       gen_code_rules: { type: 'array', items: { $ref: 'GenCodeRuleInput' } },
       fill_frequency: { $ref: 'FormFillFrequencyInput' },
+      show_form_fill_frequency_limited: { type: 'boolean' },
       wording: { $ref: 'FormWordingInput' },
-      weixin_share: { $ref: 'WeixinShareInput' }
+      weixin_share: { $ref: 'WeixinShareInput' },
+      verification_sms_signature_id: { type: ['string', 'null'] },
+      single_entry_share: { $ref: 'SingleEntryShareInput' }
     },
     additionalProperties: false
   },
@@ -4735,6 +5360,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     type: 'object',
     properties: {
       success_message: { type: 'string' },
+      success_description: { type: 'string' },
       success_message_rich_text: { type: 'string' },
       success_message_style: { type: 'string', enum: ['text', 'rich_text'] },
       entry_submit_mode: { type: 'string', enum: ['show_message', 'redirect', 'reports', 'exam_score'] },
@@ -4744,13 +5370,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       open_entry_message: { type: 'string' },
       open_entry_cancel_reservation: { type: 'boolean' },
       show_entry_on_success: { type: 'boolean' },
-      show_entry_on_success_button_text: { type: 'string' },
+      show_entry_on_success_button_text: { type: ['string', 'null'] },
       edit_entry_on_success: { type: 'boolean' },
       show_serial_number_on_success: { type: 'boolean' },
+      ending_actions_display_order: { $ref: 'EndingActionsDisplayOrderInput' },
       show_submit_again: { type: 'boolean' },
       hide_login_and_signup: { type: 'boolean' },
       show_close_count_down: { type: 'boolean' },
       show_form_when_unavailable: { type: 'boolean' },
+      show_progress: { type: 'boolean' },
       manually_close_rule: {
         type: ['object', 'null'],
         properties: { closed: { type: 'boolean' } },
@@ -4781,7 +5409,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         },
         additionalProperties: false
       },
+      show_form_fill_frequency_limited: { type: 'boolean' },
       show_field_number: { type: 'boolean' },
+      enable_smart_fill: { type: 'boolean' },
+      enable_captcha: { type: 'boolean' },
+      weixin_hide_option_menu: { type: 'boolean' },
+      enable_recovery: { type: 'boolean' },
       password_required: { type: 'boolean' },
       access_password: { type: 'string' },
       allowed_audience: {
@@ -4802,6 +5435,17 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       merchant_account_id: { type: ['string', 'null'] },
       wxpay_account_id: { type: ['string', 'null'] },
       alipay_account_id: { type: ['string', 'null'] },
+      payment_way: { type: 'string', enum: ['third_party', 'display_only', 'mock', 'none'] },
+      currency: { $ref: 'FormCurrency' },
+      payment_skip_rules: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['trigger', 'value'],
+          properties: { trigger: { type: 'string' }, value: { type: 'string' } },
+          additionalProperties: false
+        }
+      },
       payment_expirable: { type: 'boolean' },
       payment_expiration_time: { type: 'integer', minimum: 3, maximum: 30 },
       wording: { $ref: 'FormWordingInput' },
@@ -4809,16 +5453,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       gen_code_label: { type: 'string', minLength: 2, maxLength: 6 },
       gen_code_format: { type: 'string', enum: ['d8', 'd12', 'custom'] },
       gen_code_rules: { type: 'array', items: { $ref: 'GenCodeRuleInput' } },
-      notification_rules: { type: 'array', items: { $ref: 'NotificationRuleInput' } },
       daily_repeat_close_rule: { $ref: 'DailyRepeatCloseRuleInput' }
     },
     additionalProperties: false
   },
   FormSortRule: {
     type: 'object',
-    required: ['field'],
     properties: {
       field: { type: 'string', enum: ['created_at', 'last_entry_created_at', 'entries_count'] },
+      api_code: { type: 'string', enum: ['created_at', 'last_entry_created_at', 'entries_count'] },
       order: { type: 'string', enum: ['asc', 'desc'] }
     }
   },
@@ -4895,6 +5538,21 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           additionalProperties: false
         }
       },
+      column_agg_funcs: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['api_code', 'agg_func'],
+          properties: {
+            api_code: { type: 'string' },
+            agg_func: {
+              type: 'string',
+              enum: ['count', 'count_non_empty', 'count_empty', 'count_unique', 'sum', 'avg', 'min', 'max']
+            }
+          },
+          additionalProperties: false
+        }
+      },
       filter: { type: 'array', items: { $ref: 'FormViewFilterCondition' } },
       title: { type: 'string', maxLength: 120 },
       description: { type: ['string', 'null'] },
@@ -4918,17 +5576,17 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
   FormWordingInput: {
     type: 'object',
     properties: {
-      submit: { type: 'string', maxLength: 10 },
-      start: { type: 'string', maxLength: 10 },
-      submit_by_password: { type: 'string', maxLength: 36 },
-      view_result_by_password: { type: 'string', maxLength: 36 },
-      search_result_by_password: { type: 'string', maxLength: 36 },
-      region_limited: { type: 'string', maxLength: 40 },
-      already_closed: { type: 'string', maxLength: 40 },
-      not_open: { type: 'string', maxLength: 40 },
+      submit: { type: 'string' },
+      start: { type: 'string' },
+      submit_by_password: { type: 'string' },
+      view_result_by_password: { type: 'string' },
+      search_result_by_password: { type: 'string' },
+      region_limited: { type: 'string' },
+      already_closed: { type: 'string' },
+      not_open: { type: 'string' },
       not_open_show_form: { type: 'string' },
       not_open_hide_form: { type: 'string' },
-      fill_frequency_limited: { type: 'string', maxLength: 40 },
+      fill_frequency_limited: { type: 'string' },
       fill_frequency_limited_show_form: { type: 'string' },
       fill_frequency_limited_hide_form: { type: 'string' }
     },
@@ -4960,7 +5618,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         enum: ['none', 'formula-2', 'date-2', 'number-2', 'dollar1', 'cny1', 'sum', 'text2', null]
       },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -4995,7 +5654,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         enum: ['none', 'formula-2', 'date-2', 'number-2', 'dollar1', 'cny1', 'sum', 'text2', null]
       },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5028,7 +5689,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       customized_validation_message: { type: ['string', 'null'], maxLength: 50 },
       private: { type: 'boolean' },
       required: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 }
+      position: { type: 'integer', minimum: 0 },
+      localizable_on_mobile: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   GoodsFieldInput: {
@@ -5046,7 +5711,42 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: 'integer', minimum: 0 },
       goods_items: { type: 'array', minItems: 1, items: { $ref: 'GoodsItemInput' } },
       unit: { type: ['string', 'null'], maxLength: 2 },
-      columns_on_mobile: { type: ['integer', 'null'], minimum: 1, maximum: 2 }
+      columns_on_mobile: { type: ['integer', 'null'], minimum: 1, maximum: 2 },
+      goods_preferential_type: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['name'],
+        properties: {
+          name: { type: 'string', enum: ['early_bird', 'buy_more'] },
+          end_time: { type: 'string' },
+          min_count: { type: 'integer', minimum: 1, maximum: 10000 }
+        },
+        allOf: [
+          { if: { properties: { name: { const: 'early_bird' } } }, then: { required: ['end_time'] } },
+          { if: { properties: { name: { const: 'buy_more' } } }, then: { required: ['min_count'] } }
+        ]
+      },
+      goods_preferential_case: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: ['name', 'discount'],
+        properties: {
+          name: { type: 'string', enum: ['discount_sale', 'fixed_sale'] },
+          discount: { type: 'number', minimum: 0 }
+        },
+        allOf: [
+          {
+            if: { properties: { name: { const: 'discount_sale' } } },
+            then: { properties: { discount: { maximum: 100, multipleOf: 1 } } }
+          },
+          {
+            if: { properties: { name: { const: 'fixed_sale' } } },
+            then: { properties: { discount: { multipleOf: 0.01 } } }
+          }
+        ]
+      },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   GoodsItemInput: {
@@ -5238,8 +5938,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5262,11 +5966,18 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       required: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
       unique: { type: 'boolean' },
+      placeholder: { type: ['string', 'null'] },
+      min_age: { type: ['integer', 'null'], minimum: 0, maximum: 120 },
+      max_age: { type: ['integer', 'null'], minimum: 0, maximum: 120 },
       access_control_list_limit: { type: 'boolean' },
       access_control_type: { type: ['string', 'null'], enum: ['white', 'black', null] },
       acl_values: { type: 'array', maxItems: 5000, items: { type: 'string' } },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   ImageCheckBoxInput: {
@@ -5286,14 +5997,20 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       calculable: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
       random_choices: { type: 'boolean' },
+      display_entry_counts_per_choice: { type: 'boolean' },
       minimum_length: { type: ['integer', 'null'], minimum: 0 },
       maximum_length: { type: ['integer', 'null'], minimum: 0 },
       hide_choice_when_quota_empty: { type: 'boolean' },
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       with_exclusive_choice: { type: 'boolean' },
-      exclusive_choice_api_codes: { type: 'array', items: { type: 'string' } }
+      exclusive_choice_api_codes: { type: 'array', items: { type: 'string' } },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5316,6 +6033,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota: { type: 'integer', minimum: 0 },
       operand_value: { type: 'number' },
       selected: { type: 'boolean' },
+      hidden: { type: 'boolean' },
       description_text: { type: ['string', 'null'] },
       description_url: { type: ['string', 'null'] },
       image_url: { type: 'string' },
@@ -5347,9 +6065,14 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'partial_absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5397,10 +6120,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       calculable: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
       random_choices: { type: 'boolean' },
+      display_entry_counts_per_choice: { type: 'boolean' },
       hide_choice_when_quota_empty: { type: 'boolean' },
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
-      hide_quota: { type: 'boolean' }
+      hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5430,9 +6158,13 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5450,6 +6182,23 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       }
     ]
   },
+  LikertChoiceInput: {
+    type: 'object',
+    additionalProperties: false,
+    anyOf: [{ required: ['value'] }, { required: ['name'] }],
+    properties: {
+      value: { type: 'string' },
+      name: { type: 'string' },
+      api_code: { type: 'string' },
+      quota: { type: ['integer', 'null'] },
+      operand_value: { type: 'number' },
+      selected: { type: 'boolean' },
+      hidden: { type: 'boolean' },
+      is_other: { type: 'boolean' },
+      maximum_frequency: { type: ['integer', 'null'], minimum: 1 },
+      position: { type: 'integer', minimum: 0 }
+    }
+  },
   LikertFieldInput: {
     type: 'object',
     additionalProperties: false,
@@ -5463,13 +6212,21 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       private: { type: 'boolean' },
       required: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
-      choices: { type: 'array', minItems: 1, items: { $ref: 'ChoiceInput' }, maxItems: 1000 },
+      choices: { type: 'array', minItems: 1, items: { $ref: 'LikertChoiceInput' }, maxItems: 1000 },
       statements: { type: 'array', minItems: 1, items: { $ref: 'StatementInput' } },
+      statement_choice_quotas: { type: 'array', items: { $ref: 'StatementChoiceQuotaInput' } },
       horizontal_on_mobile: { type: 'boolean' },
       likert_choice_style: { type: ['string', 'null'], enum: ['single', 'multiple', null] },
       minimum_length: { type: ['integer', 'null'], minimum: 0 },
       maximum_length: { type: ['integer', 'null'], minimum: 0 },
-      calculable: { type: 'boolean' }
+      calculable: { type: 'boolean' },
+      quota_blank_warning: { type: ['string', 'null'] },
+      quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
+      hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5496,7 +6253,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       predefined_value: { type: ['string', 'null'] },
       placeholder: { type: ['string', 'null'] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   LinkFieldInput: {
@@ -5516,7 +6275,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       predefined_value: { type: ['string', 'null'] },
       placeholder: { type: ['string', 'null'] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   LookupFieldColumnInput: {
@@ -5566,7 +6328,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
             group_index: { type: 'integer' }
           }
         }
-      }
+      },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   MatrixFieldInput: {
@@ -5584,7 +6347,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: 'integer', minimum: 0 },
       dimensions: { type: 'array', minItems: 1, items: { $ref: 'DimensionInput' } },
       statements: { type: 'array', minItems: 1, items: { $ref: 'StatementInput' } },
-      horizontal_on_mobile: { type: 'boolean' }
+      horizontal_on_mobile: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   MatrixScaleFieldInput: {
@@ -5602,7 +6367,14 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: 'integer', minimum: 0 },
       rating_max: { type: 'integer', minimum: 3, maximum: 10 },
       statements: { type: 'array', minItems: 1, items: { $ref: 'StatementInput' } },
-      horizontal_on_mobile: { type: 'boolean' }
+      horizontal_on_mobile: { type: 'boolean' },
+      rating_type: { type: ['string', 'null'], enum: ['star', 'happy', 'heart', 'thumb', null] },
+      range_min: { type: ['integer', 'null'], minimum: 0, maximum: 2147483647 },
+      minimum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
+      maximum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   MemoryCallId: { type: 'string', minLength: 1, maxLength: 100 },
@@ -5724,8 +6496,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       predefined_value: { type: ['string', 'null'] },
       placeholder: { type: ['string', 'null'] },
       sms_verification: { type: 'boolean' },
+      intl_mobile_no: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   MobileFieldInput: {
@@ -5745,11 +6520,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       predefined_value: { type: ['string', 'null'] },
       placeholder: { type: ['string', 'null'] },
       sms_verification: { type: 'boolean' },
+      intl_mobile_no: { type: 'boolean' },
       access_control_list_limit: { type: 'boolean' },
       access_control_type: { type: ['string', 'null'], enum: ['white', 'black', null] },
       acl_values: { type: 'array', maxItems: 5000, items: { type: 'string' } },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   MultiSelectInput: {
@@ -5770,6 +6549,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       calculable: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
       presentation_style: { type: ['string', 'null'], enum: ['list', 'dropdown', null] },
+      prompt: { type: ['string', 'null'] },
       random_choices: { type: 'boolean' },
       minimum_length: { type: ['integer', 'null'], minimum: 0 },
       maximum_length: { type: ['integer', 'null'], minimum: 0 },
@@ -5777,11 +6557,16 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
       start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'partial_absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5826,7 +6611,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       required: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
       placeholder: { type: 'string' },
-      dimensions: { type: 'array', minItems: 1, maxItems: 30, items: { $ref: 'BlankInput' } }
+      dimensions: { type: 'array', minItems: 1, maxItems: 30, items: { $ref: 'BlankInput' } },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   NameFieldInput: {
@@ -5843,7 +6631,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       required: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
       unique: { type: 'boolean' },
+      predefined_value: { type: ['string', 'null'] },
       placeholder: { type: ['string', 'null'] },
+      minimum_length: { type: ['integer', 'null'], minimum: 0, maximum: 300 },
+      maximum_length: { type: ['integer', 'null'], minimum: 0, maximum: 300 },
       access_control_list_limit: { type: 'boolean' },
       access_control_type: { type: ['string', 'null'], enum: ['white', 'black', null] },
       acl_values: { type: 'array', maxItems: 5000, items: { type: 'string' } },
@@ -5853,21 +6644,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       },
       custom_validation_regex: { type: ['string', 'null'], maxLength: 1215 },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
-  },
-  NotificationRuleInput: {
-    type: 'object',
-    required: ['approach', 'url'],
-    properties: {
-      approach: { type: 'string', enum: ['WXWORK', 'DING_TALK', 'WEBHOOK'] },
-      url: { type: 'string' },
-      content: { type: 'string' },
-      trigger_scope: { type: 'string' },
-      mentioned_mobile_list: { type: 'array', items: { type: 'string' } },
-      enabled: { type: 'boolean' }
-    },
-    additionalProperties: false
   },
   NotificationRuleScheduleTimeRule: {
     type: 'object',
@@ -5932,7 +6714,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       required: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
       minimum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
-      maximum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 }
+      maximum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   NpsInput: {
@@ -5950,9 +6735,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: 'integer', minimum: 0 },
       minimum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
       maximum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -5987,7 +6775,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       currency_symbol_position: { type: ['string', 'null'], enum: ['prefix', 'suffix', null] },
       icon_type: { type: ['string', 'null'], enum: ['none', 'number-2', 'dollar1', 'cny1', null] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -6021,7 +6811,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       thousands_separator: { type: 'boolean' },
       icon_type: { type: ['string', 'null'], enum: ['none', 'number-2', 'dollar1', 'cny1', null] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -6042,7 +6836,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       access_password: { type: 'string' },
       readable_field_api_codes: { type: 'array', items: { type: 'string' } },
       report_field_api_codes: { type: 'array', items: { type: 'string' } },
-      privacy_protected_field_api_codes: { type: 'array', items: { type: 'string' } }
+      privacy_protected_field_api_codes: { type: 'array', items: { type: 'string' } },
+      editable_field_api_codes: { type: 'array', items: { type: 'string' } },
+      entry_edit_verify_enabled: { type: 'boolean' },
+      entry_edit_verify_field_api_code: { type: ['string', 'null'] },
+      edit_data_btn_text: { type: ['string', 'null'] }
     },
     additionalProperties: false
   },
@@ -6150,7 +6948,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       disable_previous_page: { type: 'boolean' },
       previous_page_text: { type: ['string', 'null'] },
       next_page_text: { type: ['string', 'null'] },
-      count_down: { type: ['integer', 'null'], minimum: 0 }
+      count_down: { type: ['integer', 'null'], minimum: 0 },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   PseudoFormCreateInput: {
@@ -6213,8 +7013,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -6241,12 +7044,17 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       calculable: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
       random_choices: { type: 'boolean' },
+      display_entry_counts_per_choice: { type: 'boolean' },
       hide_choice_when_quota_empty: { type: 'boolean' },
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -6271,7 +7079,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       rating_max: { type: 'integer', minimum: 3, maximum: 10 },
       rating_type: { type: ['string', 'null'], enum: ['star', 'happy', 'heart', 'thumb', null] },
       minimum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
-      maximum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 }
+      maximum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   RatingInput: {
@@ -6291,9 +7102,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       rating_type: { type: ['string', 'null'], enum: ['star', 'happy', 'heart', 'thumb', null] },
       minimum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
       maximum_ratings_display_text: { type: ['string', 'null'], maxLength: 20 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -6339,7 +7153,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: 'integer', minimum: 0 },
       related_form_token: { type: 'string' },
       paired: { type: 'boolean' },
-      related_label: { type: ['string', 'null'] }
+      related_label: { type: ['string', 'null'] },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   ReservationByDayQuotaInput: {
@@ -6353,11 +7168,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         items: { type: 'string', enum: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] }
       },
       show_left_quota: { type: 'boolean' },
+      quota_exclude_deleted_entry: { type: 'boolean' },
       start_time_offset: {
         type: ['object', 'null'],
         additionalProperties: false,
         properties: {
-          offset_number: { type: ['integer', 'null'], minimum: 0 },
+          offset_number: { type: ['integer', 'null'], minimum: 1 },
           unit: { type: ['string', 'null'], enum: ['day', 'hour', null] }
         }
       },
@@ -6365,7 +7181,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         type: ['object', 'null'],
         additionalProperties: false,
         properties: {
-          offset_number: { type: ['integer', 'null'], minimum: 0 },
+          offset_number: { type: ['integer', 'null'], minimum: 1 },
           unit: { type: ['string', 'null'], enum: ['day', 'hour', null] }
         }
       },
@@ -6421,11 +7237,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         minItems: 1
       },
       show_left_quota: { type: 'boolean' },
+      quota_exclude_deleted_entry: { type: 'boolean' },
       start_time_offset: {
         type: ['object', 'null'],
         additionalProperties: false,
         properties: {
-          offset_number: { type: ['integer', 'null'], minimum: 0 },
+          offset_number: { type: ['integer', 'null'], minimum: 1 },
           unit: { type: ['string', 'null'], enum: ['day', 'hour', null] }
         }
       },
@@ -6433,7 +7250,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         type: ['object', 'null'],
         additionalProperties: false,
         properties: {
-          offset_number: { type: ['integer', 'null'], minimum: 0 },
+          offset_number: { type: ['integer', 'null'], minimum: 1 },
           unit: { type: ['string', 'null'], enum: ['day', 'hour', null] }
         }
       },
@@ -6516,7 +7333,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       reservation_items: { type: 'array', minItems: 1, items: { $ref: 'ReservationItemInput' } },
       allow_multiple_items: { type: 'boolean' },
       item_allow_multiple_reservations: { type: 'boolean' },
-      allow_multiple_number: { type: 'boolean' }
+      allow_multiple_number: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   ReservationItemImageInput: {
@@ -6626,7 +7446,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       display_as_percentage: { type: 'boolean' },
       thousands_separator: { type: 'boolean' },
       currency_symbol: { type: ['string', 'null'] },
-      currency_symbol_position: { type: ['string', 'null'], enum: ['prefix', 'suffix', null] }
+      currency_symbol_position: { type: ['string', 'null'], enum: ['prefix', 'suffix', null] },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -6637,6 +7458,43 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       }
     ]
   },
+  RoomDatasetInput: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,31}$' },
+      write: { $ref: 'RoomDatasetWrite' },
+      private: { type: 'boolean' },
+      anonymous: { type: 'boolean' }
+    }
+  },
+  RoomDatasetWrite: { type: 'string', enum: ['everyone', 'owner'] },
+  RoomInput: {
+    type: 'object',
+    required: ['name', 'datasets'],
+    properties: {
+      name: { type: 'string', maxLength: 50 },
+      datasets: { type: 'array', minItems: 1, maxItems: 20, items: { $ref: 'RoomDatasetInput' } },
+      vars_write: { $ref: 'RoomVarsWrite' },
+      max_participants: { type: 'integer', minimum: 1, maximum: 200 },
+      max_items: { type: 'integer', minimum: 1, maximum: 2000 },
+      vars: { $ref: 'RoomVars' }
+    }
+  },
+  RoomUpdateInput: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', maxLength: 50 },
+      datasets: { type: 'array', minItems: 1, maxItems: 20, items: { $ref: 'RoomDatasetInput' } },
+      vars_write: { $ref: 'RoomVarsWrite' },
+      max_participants: { type: 'integer', minimum: 1, maximum: 200 },
+      max_items: { type: 'integer', minimum: 1, maximum: 2000 },
+      vars: { type: 'object', additionalProperties: true },
+      state: { type: 'string', enum: ['open', 'locked', 'closed'] }
+    }
+  },
+  RoomVars: { type: 'object', additionalProperties: true },
+  RoomVarsWrite: { type: 'string', enum: ['owner', 'everyone'] },
   RoutineDataConditionInput: {
     type: 'object',
     required: ['scope_conditions'],
@@ -6819,7 +7677,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
   },
   RuleConditionInput: {
     type: 'object',
-    required: ['trigger', 'value'],
+    required: ['trigger'],
     properties: {
       trigger: { type: 'string' },
       comparator: { type: 'string' },
@@ -7015,7 +7873,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       required: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
       show_split_line: { type: 'boolean' },
-      show_part_description: { type: 'boolean' }
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   SequenceFieldColumnInput: {
@@ -7029,7 +7888,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       notes: { type: ['string', 'null'] },
       private: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
-      segments: { type: 'array', minItems: 1, items: { $ref: 'SequenceSegmentInput' } }
+      segments: { type: 'array', minItems: 1, items: { $ref: 'SequenceSegmentInput' } },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   SequenceSegmentInput: {
@@ -7083,9 +7943,13 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       maximum_length: { type: ['integer', 'null'], minimum: 0, maximum: 10000 },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
       start_new_row: { type: 'boolean' },
-      answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' }, maxItems: 1 },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -7098,6 +7962,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         then: { properties: { answers: { maxItems: 1 } } }
       }
     ]
+  },
+  SingleEntryShareInput: {
+    type: 'object',
+    properties: {
+      enabled: { type: 'boolean' },
+      hidden_field_api_codes: { type: 'array', items: { type: 'string' } },
+      privacy_protected_field_api_codes: { type: 'array', items: { type: 'string' } }
+    },
+    additionalProperties: false
   },
   SingleSelectInput: {
     type: 'object',
@@ -7121,11 +7994,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
       start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
       answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -7147,7 +8024,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     type: 'object',
     additionalProperties: false,
     anyOf: [{ required: ['value'] }, { required: ['name'] }],
-    properties: { value: { type: 'string' }, name: { type: 'string' }, api_code: { type: 'string' } }
+    properties: {
+      value: { type: 'string' },
+      name: { type: 'string' },
+      api_code: { type: 'string' },
+      hidden: { type: 'boolean' }
+    }
   },
   SortFieldInput: {
     type: 'object',
@@ -7165,13 +8047,19 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       choices: { type: 'array', minItems: 1, items: { $ref: 'SortChoiceInput' }, maxItems: 1000 },
       random_choices: { type: 'boolean' },
       minimum_length: { type: ['integer', 'null'], minimum: 0 },
-      maximum_length: { type: ['integer', 'null'], minimum: 0 }
+      maximum_length: { type: ['integer', 'null'], minimum: 0 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   SortRule: {
     type: 'object',
-    required: ['api_code'],
-    properties: { api_code: { type: 'string' }, order: { type: 'string', enum: ['asc', 'desc'] } }
+    properties: {
+      field: { type: 'string' },
+      api_code: { type: 'string' },
+      order: { type: 'string', enum: ['asc', 'desc'] }
+    }
   },
   StateFlowEvent: {
     type: 'string',
@@ -7180,6 +8068,17 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
   StateFlowName: {
     type: 'string',
     enum: ['red_envelope_audit_state', 'reservation_status', 'wheel_fortune_prize_audit_state']
+  },
+  StatementChoiceQuotaInput: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['statement_api_code', 'choice_api_code', 'quota'],
+    properties: {
+      statement_api_code: { type: 'string' },
+      choice_api_code: { type: 'string' },
+      quota: { type: ['integer', 'null'], minimum: 0 },
+      quota_left: { type: ['integer', 'null'] }
+    }
   },
   StatementInput: {
     type: 'object',
@@ -7293,7 +8192,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       required: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
       dimensions: { type: 'array', minItems: 1, items: { $ref: 'DimensionInput' } },
-      init_row_length: { type: 'integer', minimum: 1 }
+      init_row_length: { type: 'integer', minimum: 1 },
+      horizontal_on_mobile: { type: 'boolean' },
+      minimum_length: { type: ['integer', 'null'], minimum: 1, maximum: 100 },
+      maximum_length: { type: ['integer', 'null'], minimum: 1, maximum: 100 },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   TelephoneFieldInput: {
@@ -7313,7 +8217,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       predefined_value: { type: ['string', 'null'] },
       placeholder: { type: ['string', 'null'] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   TemplateUsageInput: {
@@ -7348,7 +8255,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       predefined_value: { type: ['string', 'null'] },
       placeholder: { type: ['string', 'null'] },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   TextAreaInput: {
@@ -7370,7 +8279,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       minimum_length: { type: ['integer', 'null'], minimum: 0, maximum: 10000 },
       maximum_length: { type: ['integer', 'null'], minimum: 0, maximum: 10000 },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   TextFieldInput: {
@@ -7409,7 +8322,11 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       },
       custom_validation_regex: { type: ['string', 'null'], maxLength: 1215 },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      limit_hint: { type: ['string', 'null'], maxLength: 50 },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   ThemeColor: {
@@ -7422,7 +8339,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     type: 'string',
     enum: ['inherit', 'tahoma', 'helvetica', 'verdana', 'georgia', 'heiti', 'kaiti', 'songti']
   },
-  ThemeFontSize: { type: 'string', enum: ['14px', '15px', '16px', '17px', '18px', '19px', '20px', '22px', '24px'] },
+  ThemeFontSize: {
+    anyOf: [
+      { type: 'string', enum: ['14px', '15px', '16px', '17px', '18px', '19px', '20px', '22px', '24px'] },
+      { $ref: 'ThemeStoredFontSize' }
+    ]
+  },
   ThemeInput: {
     type: 'object',
     properties: {
@@ -7448,7 +8370,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           header_image_base64: { type: 'string' },
           carousel_images: {
             type: 'array',
-            minItems: 1,
             maxItems: 5,
             items: {
               type: 'object',
@@ -7467,8 +8388,26 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
             type: 'object',
             properties: {
               font_size: {
-                type: 'string',
-                enum: ['14px', '15px', '16px', '17px', '18px', '19px', '20px', '22px', '24px', '28px', '36px', '40px']
+                anyOf: [
+                  {
+                    type: 'string',
+                    enum: [
+                      '14px',
+                      '15px',
+                      '16px',
+                      '17px',
+                      '18px',
+                      '19px',
+                      '20px',
+                      '22px',
+                      '24px',
+                      '28px',
+                      '36px',
+                      '40px'
+                    ]
+                  },
+                  { $ref: 'ThemeStoredFontSize' }
+                ]
               },
               font_weight: { type: 'string', enum: ['normal', 'bold'] },
               color: { $ref: 'ThemeColor' },
@@ -7478,7 +8417,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
             additionalProperties: false
           },
           field_label: { $ref: 'ThemeTextStyleInput' },
-          choice_style: { $ref: 'ThemeTextStyleInput' }
+          choice_style: { $ref: 'ThemeTextStyleInput' },
+          show_part_description: { type: 'boolean' }
         },
         additionalProperties: false
       },
@@ -7494,13 +8434,24 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       },
       submit_button: {
         type: 'object',
-        properties: { color: { $ref: 'ThemeColor' }, font_size: { $ref: 'ThemeFontSize' } },
+        properties: {
+          color: { $ref: 'ThemeColor' },
+          font_size: { $ref: 'ThemeFontSize' },
+          font_family: { $ref: 'ThemeFontFamily' },
+          font_weight: { type: 'string', enum: ['normal', 'bold'] },
+          border_color: { $ref: 'ThemeColor' },
+          border_width: { type: 'string', enum: ['0', '0px', '1px', '2px', '3px', '4px', '5px'] },
+          alignment: { type: 'string', enum: ['left', 'center', 'right'] },
+          fixed_to_bottom_in_mobile: { type: 'boolean' },
+          hidden: { type: 'boolean' }
+        },
         additionalProperties: false
       },
       generate_header_image: { type: 'object', properties: { prompt: { type: 'string' } }, additionalProperties: false }
     },
     additionalProperties: false
   },
+  ThemeStoredFontSize: { type: 'string', pattern: '^[0-9]+px$' },
   ThemeTextStyleInput: {
     type: 'object',
     properties: {
@@ -7530,7 +8481,10 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       },
       include_second: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' }
+      start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   TimeOfDay: {
@@ -7564,11 +8518,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_blank_warning: { type: ['string', 'null'] },
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
+      quota_recoverable: { type: 'boolean' },
       grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
       start_new_row: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      cache_data: { type: 'boolean' },
       answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
-      answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' }
+      answer_setting_mode: { type: 'string', enum: ['absolute'] },
+      answer_explanation: { type: 'string' },
+      raw_label: { type: ['string', 'null'] }
     },
     allOf: [
       {
@@ -7794,7 +8752,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       cid: { type: 'string' },
       position: { type: 'integer', minimum: 0 },
       buttons: { type: 'array', minItems: 1, items: { $ref: 'WidgetButtonItemInput' } },
-      buttons_number: { type: ['integer', 'null'], minimum: 1 }
+      buttons_number: { type: ['integer', 'null'], minimum: 1 },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   WidgetButtonItemInput: {
@@ -7806,7 +8765,32 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: ['integer', 'null'], minimum: 0 },
       link_type: { type: ['string', 'null'], enum: ['normal', 'miniapp', 'phone', 'qrcode', null] },
       link_attrs: { type: ['object', 'null'] },
-      url: { type: ['string', 'null'] }
+      url: { type: ['string', 'null'] },
+      widget_images: { type: 'array', maxItems: 1, items: { $ref: 'WidgetImageInput' } },
+      style: {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        properties: {
+          font_family: {
+            type: ['string', 'null'],
+            enum: ['inherit', 'tahoma', 'helvetica', 'verdana', 'georgia', 'heiti', 'kaiti', 'songti', null]
+          },
+          font_size: { type: ['integer', 'null'], enum: [14, 15, 16, 17, 18, 19, 20, 22, 24, null] },
+          font_weight: { type: ['string', 'null'], enum: ['normal', 'bold', null] },
+          font_color: {
+            type: ['string', 'null'],
+            pattern:
+              '^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\\(\\s*\\d{1,3}\\s*(,\\s*\\d{1,3}\\s*){2}(,\\s*\\d*\\.?\\d+\\s*)?\\))$',
+            not: { type: 'string', pattern: '\n' }
+          },
+          background_color: {
+            type: ['string', 'null'],
+            pattern:
+              '^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\\(\\s*\\d{1,3}\\s*(,\\s*\\d{1,3}\\s*){2}(,\\s*\\d*\\.?\\d+\\s*)?\\))$',
+            not: { type: 'string', pattern: '\n' }
+          }
+        }
+      }
     }
   },
   WidgetContactInput: {
@@ -7828,7 +8812,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           additionalProperties: false,
           properties: { phone: { type: 'string' }, notes: { type: ['string', 'null'] } }
         }
-      }
+      },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   WidgetImageInput: {
@@ -7853,7 +8838,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       position: { type: 'integer', minimum: 0 },
       nav_address: { type: ['string', 'null'] },
       longitude: { type: ['number', 'null'] },
-      latitude: { type: ['number', 'null'] }
+      latitude: { type: ['number', 'null'] },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   WidgetMarqueeInput: {
@@ -7867,7 +8854,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       notes: { type: ['string', 'null'] },
       position: { type: 'integer', minimum: 0 },
       entries_init_number: { type: ['integer', 'null'], minimum: 0 },
-      entries_number_visible: { type: 'boolean' }
+      entries_number_visible: { type: 'boolean' },
+      show_part_description: { type: 'boolean' },
+      raw_label: { type: ['string', 'null'] }
     }
   },
   WxworkMessageChannelInput: {
