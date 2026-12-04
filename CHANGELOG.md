@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/jinshuju/cli/compare/v0.33.0...v0.34.0) (2026-12-04)
+
+
+### Features
+
+* follow openapi.yaml changes to getForm, listEntries, listForms and 16 more ([0094b46](https://github.com/jinshuju/cli/commit/0094b465aef6c32a5b26d33cb6499fcfcb334037))
+
 ## [0.33.0](https://github.com/jinshuju/cli/compare/v0.32.0...v0.33.0) (2026-11-26)
 
 
