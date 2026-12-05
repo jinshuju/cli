@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-04';
+export const SPEC_DATE: string | undefined = '2026-12-05';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -24,6 +24,7 @@ export type OperationId =
   | 'countTableEntries'
   | 'countTableViewEntries'
   | 'createCheckinCampaign'
+  | 'createDataEnhancement'
   | 'createEmailTask'
   | 'createEntriesBatch'
   | 'createEntry'
@@ -59,6 +60,7 @@ export type OperationId =
   | 'createTemplateUsage'
   | 'createWeixinOauthSession'
   | 'deleteCheckinCampaign'
+  | 'deleteDataEnhancement'
   | 'deleteEntriesBatch'
   | 'deleteEntry'
   | 'deleteEntryComment'
@@ -135,6 +137,7 @@ export type OperationId =
   | 'listBillingAccountUsers'
   | 'listCheckinCampaigns'
   | 'listContacts'
+  | 'listDataEnhancements'
   | 'listEmailTaskActivities'
   | 'listEmailTasks'
   | 'listEntries'
@@ -222,6 +225,7 @@ export type OperationId =
   | 'unshareEntry'
   | 'updateAccessPolicy'
   | 'updateCheckinCampaign'
+  | 'updateDataEnhancement'
   | 'updateEntry'
   | 'updateEntryComment'
   | 'updateEntryStateFlow'
@@ -501,6 +505,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/plugins/checkin/campaigns',
     parameters: [],
     body: { required: true, content: { 'application/json': { $ref: 'CheckinCampaignCreateInput' } } }
+  },
+  createDataEnhancement: {
+    method: 'POST',
+    path: '/forms/{form_token}/data_enhancements',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'DataEnhancementCreateInput' } } }
   },
   createEmailTask: {
     method: 'POST',
@@ -811,6 +821,14 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     method: 'DELETE',
     path: '/plugins/checkin/campaigns/{id}',
     parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }]
+  },
+  deleteDataEnhancement: {
+    method: 'DELETE',
+    path: '/forms/{form_token}/data_enhancements/{id}',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
+    ]
   },
   deleteEntriesBatch: {
     method: 'DELETE',
@@ -1388,6 +1406,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
       { name: 'limit', in: 'query', schema: { type: 'integer' } }
     ]
+  },
+  listDataEnhancements: {
+    method: 'GET',
+    path: '/forms/{form_token}/data_enhancements',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   listEmailTaskActivities: {
     method: 'GET',
@@ -2410,6 +2433,15 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
     body: { required: true, content: { 'application/json': { $ref: 'CheckinCampaignUpdateInput' } } }
   },
+  updateDataEnhancement: {
+    method: 'PATCH',
+    path: '/forms/{form_token}/data_enhancements/{id}',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
+    ],
+    body: { required: true, content: { 'application/json': { $ref: 'DataEnhancementUpdateInput' } } }
+  },
   updateEntry: {
     method: 'PATCH',
     path: '/forms/{form_token}/entries/{serial_number}',
@@ -3304,6 +3336,33 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     additionalProperties: false
   },
+  CompanyDataEnhancementCreateInput: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['type', 'trigger_field_api_code', 'outputs'],
+    properties: {
+      type: { type: 'string', enum: ['company'] },
+      trigger_field_api_code: { type: 'string' },
+      outputs: {
+        type: 'array',
+        minItems: 1,
+        uniqueItems: true,
+        items: {
+          type: 'string',
+          enum: [
+            'tax_number',
+            'legal_person',
+            'status',
+            'registered_capital',
+            'established_on',
+            'address',
+            'bank_name',
+            'bank_account'
+          ]
+        }
+      }
+    }
+  },
   CooperatorCreateInput: {
     type: 'object',
     required: ['user_ids', 'role'],
@@ -3354,6 +3413,43 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       }
     },
     additionalProperties: false
+  },
+  DataEnhancementCreateInput: {
+    oneOf: [{ $ref: 'CompanyDataEnhancementCreateInput' }, { $ref: 'ExpressDataEnhancementCreateInput' }],
+    discriminator: {
+      propertyName: 'type',
+      mapping: { company: 'CompanyDataEnhancementCreateInput', express: 'ExpressDataEnhancementCreateInput' }
+    }
+  },
+  DataEnhancementUpdateInput: {
+    type: 'object',
+    additionalProperties: false,
+    minProperties: 1,
+    properties: {
+      outputs: {
+        type: 'array',
+        minItems: 1,
+        uniqueItems: true,
+        items: {
+          type: 'string',
+          enum: [
+            'tax_number',
+            'legal_person',
+            'status',
+            'registered_capital',
+            'established_on',
+            'address',
+            'bank_name',
+            'bank_account',
+            'state',
+            'company',
+            'latest_trace',
+            'updated_at'
+          ]
+        }
+      },
+      phone_field_api_code: { type: ['string', 'null'] }
+    }
   },
   DateTimeFieldColumnInput: {
     type: 'object',
@@ -4294,6 +4390,22 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       anti_cheating: { $ref: 'AntiCheatingSettingInput' }
     },
     additionalProperties: false
+  },
+  ExpressDataEnhancementCreateInput: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['type', 'trigger_field_api_code', 'outputs'],
+    properties: {
+      type: { type: 'string', enum: ['express'] },
+      trigger_field_api_code: { type: 'string' },
+      outputs: {
+        type: 'array',
+        minItems: 1,
+        uniqueItems: true,
+        items: { type: 'string', enum: ['state', 'company', 'latest_trace', 'updated_at'] }
+      },
+      phone_field_api_code: { type: 'string' }
+    }
   },
   FieldAnalytics: {
     type: 'object',
