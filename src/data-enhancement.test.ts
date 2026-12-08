@@ -143,9 +143,11 @@ test('help alone exposes discovery, prerequisites, supported outputs and destruc
   assert.match(resource, /latest_trace/);
   assert.match(resource, /AI points/);
   const create = await help(['data-enhancement', 'create']);
-  assert.match(create, /full company name or tax number/);
+  assert.match(create, /suggestions shown while typing, abbreviations included/);
+  assert.match(create, /full name or tax number only/);
+  assert.match(create, /within 24 hours costs nothing/);
   assert.match(create, /SF and ZTO/);
-  assert.match(create, /does not itself bulk-fill existing entries/);
+  assert.match(create, /does not itself fill existing entries/);
   assert.match(await help(['data-enhancement', 'edit']), /replaces the whole selection/);
   assert.match(await help(['data-enhancement', 'delete']), /output fields and their data/);
 });

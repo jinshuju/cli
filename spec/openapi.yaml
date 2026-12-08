@@ -3196,7 +3196,7 @@ paths:
       - Forms
       summary: List the data enhancements
       description: |
-        Returns the company and express lookups of the form, each filling read-only output fields after an entry is submitted.
+        Returns the company and express lookups of the form. On the fill page a visitor picks a company from the suggestions shown while typing in the trigger field (4 or more characters, with Chinese), abbreviations included, or enters a tracking number, and the read-only output fields are filled and shown at once. An entry submitted, edited, imported or written through this API has its output fields filled afterwards, matching a company by its full company name or tax number only.
         OAuth scope: forms
       operationId: listDataEnhancements
       parameters:
@@ -3231,7 +3231,7 @@ paths:
       - Forms
       summary: Create a data enhancement
       description: |
-        Adds a company or express lookup on a text field and creates its read-only output fields right after that field. Each entry whose trigger field is filled costs the form owner the lookup's `points` in AI points.
+        Adds a company or express lookup on a text field and creates its read-only output fields right after that field. Lookups spend the form owner's AI points: filling the outputs of an entry costs at most the lookup's `points`, and a company looked up again within 24 hours costs nothing. On the fill page, each company search a visitor runs while typing and each express query costs 1 more point.
         OAuth scope: forms
         - A field takes one lookup; to change the outputs or the phone field, PATCH the one it has.
       operationId: createDataEnhancement
@@ -45696,4 +45696,4 @@ components:
                 description: The read-only field it fills
         points:
           type: integer
-          description: AI points each entry costs the form owner for this lookup
+          description: Most AI points filling the outputs of one entry costs the form owner, by the outputs turned on
