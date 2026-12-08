@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/jinshuju/cli/compare/v0.35.0...v0.36.0) (2026-12-08)
+
+
+### Features
+
+* **data-enhancement:** manage company and express lookups ([7979023](https://github.com/jinshuju/cli/commit/79790231e0707d9c8028642075e192186926fb72))
+
 ## [0.35.0](https://github.com/jinshuju/cli/compare/v0.34.0...v0.35.0) (2026-12-08)
 
 
