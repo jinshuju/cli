@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/jinshuju/cli/compare/v0.34.0...v0.35.0) (2026-12-08)
+
+
+### Features
+
+* follow openapi.yaml changes to createForm, createFormView, createTableView and 5 more ([794866d](https://github.com/jinshuju/cli/commit/794866dea3f103b91962ac6060fa07f83f848a65))
+
 ## [0.34.0](https://github.com/jinshuju/cli/compare/v0.33.0...v0.34.0) (2026-12-04)
 
 
