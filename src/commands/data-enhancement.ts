@@ -46,7 +46,7 @@ function body(input: CommandInput): Record<string, unknown> {
 export const DATA_ENHANCEMENT: readonly Command[] = [
   {
     path: ['data-enhancement', 'list'],
-    summary: 'List company and express lookups, output field codes and AI points per entry',
+    summary: 'List company and express lookups, output field codes and the most AI points one entry costs',
     options: CONTAINER_OPTIONS,
     request: (input) => request(input, 'listDataEnhancements'),
     examples: ['jinshuju data-enhancement list --form Kp7mQ2']
@@ -58,11 +58,16 @@ export const DATA_ENHANCEMENT: readonly Command[] = [
       'Read `jinshuju field list --form <token>` first and choose an existing single-line or multi-line text field as the trigger. ' +
       'The server creates the output fields after it; do not create or write those fields yourself. ' +
       'One lookup per trigger: list and edit the existing one rather than creating it again. ' +
-      'The account must have data enhancement enabled; each entry looked up costs its form owner AI points, ' +
-      'reported as points in the answer. A company name must match the full company name or tax number; ' +
-      'an abbreviation is not an unambiguous match. An express lookup needs the sender or recipient phone field for SF and ZTO. ' +
-      'This configures automatic enrichment after submission, not a standalone company or express search, ' +
-      'and does not itself bulk-fill existing entries.',
+      'The account must have data enhancement enabled. ' +
+      'On the fill page a visitor picks a company from suggestions shown while typing, abbreviations included, ' +
+      'or enters a tracking number, and sees the outputs at once. ' +
+      'Entries written through the CLI, the API or an import are filled after they are saved and match a company ' +
+      'by its full name or tax number only; an abbreviation fills nothing. ' +
+      "Lookups spend the form owner's AI points: filling one entry costs at most the points in the answer, " +
+      'a company looked up again within 24 hours costs nothing, and each company search or express query ' +
+      'a visitor runs on the fill page costs 1 more point. ' +
+      'An express lookup needs the sender or recipient phone field for SF and ZTO. ' +
+      'Creating a lookup does not itself fill existing entries.',
     options: [
       ...CONTAINER_OPTIONS,
       {
