@@ -3368,7 +3368,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
             'status',
             'registered_capital',
             'established_on',
-            'address',
+            'invoice_address',
             'bank_name',
             'bank_account'
           ]
@@ -3451,7 +3451,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
             'status',
             'registered_capital',
             'established_on',
-            'address',
+            'invoice_address',
             'bank_name',
             'bank_account',
             'state',

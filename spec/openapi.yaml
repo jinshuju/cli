@@ -15374,7 +15374,7 @@ components:
                 - $ref: '#/components/schemas/TableColumnInput'
             remove:
               type: array
-              description: api_codes of the fields to remove; returns 400 when one does not exist
+              description: api_codes of the fields to remove; removing the trigger field of a data enhancement removes its output fields too; returns 400 when one does not exist
               items:
                 type: string
             update:
@@ -45580,7 +45580,7 @@ components:
             - status
             - registered_capital
             - established_on
-            - address
+            - invoice_address
             - bank_name
             - bank_account
     ExpressDataEnhancementCreateInput:
@@ -45631,7 +45631,7 @@ components:
             - status
             - registered_capital
             - established_on
-            - address
+            - invoice_address
             - bank_name
             - bank_account
             - state
@@ -45684,7 +45684,7 @@ components:
                 - status
                 - registered_capital
                 - established_on
-                - address
+                - invoice_address
                 - bank_name
                 - bank_account
                 - state

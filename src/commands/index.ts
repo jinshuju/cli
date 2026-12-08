@@ -12,6 +12,7 @@ import { ACCOUNT } from './account.js';
 import { ARTIFACT } from './artifact.js';
 import { CHECKIN } from './checkin.js';
 import { COMMENT } from './comment.js';
+import { DATA_ENHANCEMENT, DATA_ENHANCEMENT_NOTE } from './data-enhancement.js';
 import { EMAIL } from './email.js';
 import { ENTRY } from './entry.js';
 import { FIELD } from './field.js';
@@ -46,6 +47,12 @@ export const RESOURCES: readonly Resource[] = [
   { name: 'form', summary: 'Manage forms' },
   { name: 'table', summary: 'Manage tables' },
   { name: 'field', summary: 'Manage fields' },
+  {
+    name: 'data-enhancement',
+    summary:
+      'Data enhancements (数据增强): fill company information (工商信息) and express tracking (物流信息) automatically',
+    note: DATA_ENHANCEMENT_NOTE
+  },
   { name: 'view', summary: 'Manage views' },
   { name: 'entry', summary: 'Manage entries' },
   { name: 'comment', summary: 'Manage entry comments' },
@@ -121,6 +128,7 @@ export const COMMANDS: readonly Command[] = [
   ...FORM,
   ...TABLE,
   ...FIELD,
+  ...DATA_ENHANCEMENT,
   ...VIEW,
   ...ENTRY,
   ...COMMENT,
