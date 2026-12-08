@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-04';
+export const SPEC_DATE: string | undefined = '2026-12-08';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -24,6 +24,7 @@ export type OperationId =
   | 'countTableEntries'
   | 'countTableViewEntries'
   | 'createCheckinCampaign'
+  | 'createDataEnhancement'
   | 'createEmailTask'
   | 'createEntriesBatch'
   | 'createEntry'
@@ -59,6 +60,7 @@ export type OperationId =
   | 'createTemplateUsage'
   | 'createWeixinOauthSession'
   | 'deleteCheckinCampaign'
+  | 'deleteDataEnhancement'
   | 'deleteEntriesBatch'
   | 'deleteEntry'
   | 'deleteEntryComment'
@@ -118,6 +120,7 @@ export type OperationId =
   | 'getOpensearchQuery'
   | 'getPublishedArtifact'
   | 'getQuickpaySetting'
+  | 'getRegistrySetting'
   | 'getRoom'
   | 'getRoutine'
   | 'getSmsTask'
@@ -135,6 +138,7 @@ export type OperationId =
   | 'listBillingAccountUsers'
   | 'listCheckinCampaigns'
   | 'listContacts'
+  | 'listDataEnhancements'
   | 'listEmailTaskActivities'
   | 'listEmailTasks'
   | 'listEntries'
@@ -222,6 +226,7 @@ export type OperationId =
   | 'unshareEntry'
   | 'updateAccessPolicy'
   | 'updateCheckinCampaign'
+  | 'updateDataEnhancement'
   | 'updateEntry'
   | 'updateEntryComment'
   | 'updateEntryStateFlow'
@@ -241,6 +246,7 @@ export type OperationId =
   | 'updatePseudoForm'
   | 'updatePublishedArtifact'
   | 'updateQuickpaySetting'
+  | 'updateRegistrySetting'
   | 'updateRoom'
   | 'updateRoutine'
   | 'updateSmsSignature'
@@ -501,6 +507,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/plugins/checkin/campaigns',
     parameters: [],
     body: { required: true, content: { 'application/json': { $ref: 'CheckinCampaignCreateInput' } } }
+  },
+  createDataEnhancement: {
+    method: 'POST',
+    path: '/forms/{form_token}/data_enhancements',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'DataEnhancementCreateInput' } } }
   },
   createEmailTask: {
     method: 'POST',
@@ -811,6 +823,14 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     method: 'DELETE',
     path: '/plugins/checkin/campaigns/{id}',
     parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }]
+  },
+  deleteDataEnhancement: {
+    method: 'DELETE',
+    path: '/forms/{form_token}/data_enhancements/{id}',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
+    ]
   },
   deleteEntriesBatch: {
     method: 'DELETE',
@@ -1277,6 +1297,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms/{form_token}/quickpay_setting',
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
   },
+  getRegistrySetting: {
+    method: 'GET',
+    path: '/forms/{form_token}/registry_setting',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
+  },
   getRoom: {
     method: 'GET',
     path: '/rooms/{token}',
@@ -1388,6 +1413,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
       { name: 'limit', in: 'query', schema: { type: 'integer' } }
     ]
+  },
+  listDataEnhancements: {
+    method: 'GET',
+    path: '/forms/{form_token}/data_enhancements',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   listEmailTaskActivities: {
     method: 'GET',
@@ -2410,6 +2440,15 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
     body: { required: true, content: { 'application/json': { $ref: 'CheckinCampaignUpdateInput' } } }
   },
+  updateDataEnhancement: {
+    method: 'PATCH',
+    path: '/forms/{form_token}/data_enhancements/{id}',
+    parameters: [
+      { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
+    ],
+    body: { required: true, content: { 'application/json': { $ref: 'DataEnhancementUpdateInput' } } }
+  },
   updateEntry: {
     method: 'PATCH',
     path: '/forms/{form_token}/entries/{serial_number}',
@@ -2593,6 +2632,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms/{form_token}/quickpay_setting',
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
     body: { required: true, content: { 'application/json': { $ref: 'QuickpaySettingInput' } } }
+  },
+  updateRegistrySetting: {
+    method: 'PATCH',
+    path: '/forms/{form_token}/registry_setting',
+    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'RegistrySettingInput' } } }
   },
   updateRoom: {
     method: 'PATCH',
@@ -3304,6 +3349,33 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     additionalProperties: false
   },
+  CompanyDataEnhancementCreateInput: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['type', 'trigger_field_api_code', 'outputs'],
+    properties: {
+      type: { type: 'string', enum: ['company'] },
+      trigger_field_api_code: { type: 'string' },
+      outputs: {
+        type: 'array',
+        minItems: 1,
+        uniqueItems: true,
+        items: {
+          type: 'string',
+          enum: [
+            'tax_number',
+            'legal_person',
+            'status',
+            'registered_capital',
+            'established_on',
+            'address',
+            'bank_name',
+            'bank_account'
+          ]
+        }
+      }
+    }
+  },
   CooperatorCreateInput: {
     type: 'object',
     required: ['user_ids', 'role'],
@@ -3354,6 +3426,43 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       }
     },
     additionalProperties: false
+  },
+  DataEnhancementCreateInput: {
+    oneOf: [{ $ref: 'CompanyDataEnhancementCreateInput' }, { $ref: 'ExpressDataEnhancementCreateInput' }],
+    discriminator: {
+      propertyName: 'type',
+      mapping: { company: 'CompanyDataEnhancementCreateInput', express: 'ExpressDataEnhancementCreateInput' }
+    }
+  },
+  DataEnhancementUpdateInput: {
+    type: 'object',
+    additionalProperties: false,
+    minProperties: 1,
+    properties: {
+      outputs: {
+        type: 'array',
+        minItems: 1,
+        uniqueItems: true,
+        items: {
+          type: 'string',
+          enum: [
+            'tax_number',
+            'legal_person',
+            'status',
+            'registered_capital',
+            'established_on',
+            'address',
+            'bank_name',
+            'bank_account',
+            'state',
+            'company',
+            'latest_trace',
+            'updated_at'
+          ]
+        }
+      },
+      phone_field_api_code: { type: ['string', 'null'] }
+    }
   },
   DateTimeFieldColumnInput: {
     type: 'object',
@@ -3493,6 +3602,16 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       calculable: { type: 'boolean' },
       prompt: { type: ['string', 'null'] },
       levels: { type: ['integer', 'null'], minimum: 2, maximum: 4 },
+      prompts: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          level_1: { type: ['string', 'null'] },
+          level_2: { type: ['string', 'null'] },
+          level_3: { type: ['string', 'null'] },
+          level_4: { type: ['string', 'null'] }
+        }
+      },
       formula: { type: 'string' },
       formula_display: { type: 'string' },
       result_display_type: { type: ['string', 'null'], enum: ['string', 'numeric', 'datetime', 'boolean', null] },
@@ -4295,6 +4414,22 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     additionalProperties: false
   },
+  ExpressDataEnhancementCreateInput: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['type', 'trigger_field_api_code', 'outputs'],
+    properties: {
+      type: { type: 'string', enum: ['express'] },
+      trigger_field_api_code: { type: 'string' },
+      outputs: {
+        type: 'array',
+        minItems: 1,
+        uniqueItems: true,
+        items: { type: 'string', enum: ['state', 'company', 'latest_trace', 'updated_at'] }
+      },
+      phone_field_api_code: { type: 'string' }
+    }
+  },
   FieldAnalytics: {
     type: 'object',
     required: ['agg_funcs', 'summary_kind', 'groupable', 'buckets', 'default_agg', 'summarisable'],
@@ -4410,6 +4545,16 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       calculable: { type: 'boolean' },
       prompt: { type: ['string', 'null'] },
       levels: { type: ['integer', 'null'] },
+      prompts: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          level_1: { type: ['string', 'null'] },
+          level_2: { type: ['string', 'null'] },
+          level_3: { type: ['string', 'null'] },
+          level_4: { type: ['string', 'null'] }
+        }
+      },
       formula: { type: 'string' },
       formula_display: { type: 'string' },
       result_display_type: { type: ['string', 'null'], enum: ['string', 'numeric', 'datetime', 'boolean', null] },
@@ -4444,7 +4589,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
       hide_quota: { type: 'boolean' },
       quota_recoverable: { type: 'boolean' },
-      prompts: { type: 'object', additionalProperties: { type: ['string', 'null'] } },
       display_as_percentage: { type: 'boolean' },
       thousands_separator: { type: 'boolean' },
       icon_type: {
@@ -5553,6 +5697,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           additionalProperties: false
         }
       },
+      grid_frozen_boundary_api_code: { type: ['string', 'null'] },
       filter: { type: 'array', items: { $ref: 'FormViewFilterCondition' } },
       title: { type: 'string', maxLength: 120 },
       description: { type: ['string', 'null'] },
@@ -7140,6 +7285,12 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     additionalProperties: false
   },
+  RegistrySettingInput: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['fill_layout'],
+    properties: { fill_layout: { type: 'string', enum: ['form', 'landing_page'] } }
+  },
   RelationFieldColumnInput: {
     type: 'object',
     additionalProperties: false,
@@ -7680,7 +7831,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     required: ['trigger'],
     properties: {
       trigger: { type: 'string' },
-      comparator: { type: 'string' },
+      comparator: { type: 'string', enum: ['equal', 'none_in', 'between', 'like', 'not_like'] },
       value: { type: ['string', 'number', 'array'], items: { type: ['string', 'number'] } },
       parent_choices: { type: 'array', items: { type: 'string' } }
     },
@@ -8348,13 +8499,14 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
   ThemeInput: {
     type: 'object',
     properties: {
-      primary_color: { $ref: 'ThemeColor' },
-      dominant_color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
+      primary_color: { anyOf: [{ $ref: 'ThemeColor' }, { $ref: 'ThemeStoredColor' }, { type: 'null' }] },
+      dominant_color: { type: ['string', 'null'], pattern: '^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$' },
       wallpaper: {
         type: 'object',
         properties: {
-          background_color: { $ref: 'ThemeColor' },
-          background_image_url: { type: 'string' },
+          background_color: { anyOf: [{ $ref: 'ThemeColor' }, { $ref: 'ThemeStoredColor' }, { type: 'null' }] },
+          has_background_image: { type: 'boolean' },
+          background_image_url: { type: ['string', 'null'] },
           background_image_attachment_id: { type: ['string', 'null'] }
         },
         additionalProperties: false
@@ -8362,11 +8514,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       header: {
         type: 'object',
         properties: {
-          type: { type: 'string', enum: ['none', 'text', 'image', 'carousel'] },
-          text: { type: 'string' },
-          background_color: { $ref: 'ThemeColor' },
-          text_style: { type: 'object', additionalProperties: { type: 'string' } },
-          header_image_url: { type: 'string' },
+          type: { type: 'string', enum: ['none', 'image', 'carousel'] },
+          has_header_image: { type: 'boolean' },
+          header_image_url: { type: ['string', 'null'] },
           header_image_base64: { type: 'string' },
           carousel_images: {
             type: 'array',
@@ -8418,6 +8568,13 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           },
           field_label: { $ref: 'ThemeTextStyleInput' },
           choice_style: { $ref: 'ThemeTextStyleInput' },
+          field_space: {
+            anyOf: [
+              { type: 'string', enum: ['32px', '40px', '48px'] },
+              { $ref: 'ThemeStoredFieldSpace' },
+              { type: 'null' }
+            ]
+          },
           show_part_description: { type: 'boolean' }
         },
         additionalProperties: false
@@ -8425,9 +8582,9 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       form_container: {
         type: 'object',
         properties: {
-          background_color: { $ref: 'ThemeColor' },
-          border_color: { $ref: 'ThemeColor' },
-          border_width: { type: 'string', enum: ['0', '0px', '1px', '2px', '3px', '4px', '5px'] },
+          background_color: { anyOf: [{ $ref: 'ThemeColor' }, { $ref: 'ThemeStoredColor' }, { type: 'null' }] },
+          border_color: { anyOf: [{ $ref: 'ThemeColor' }, { $ref: 'ThemeStoredColor' }, { type: 'null' }] },
+          border_width: { type: ['string', 'null'], enum: ['0', '0px', '1px', '2px', '3px', '4px', '5px', null] },
           shadow: { type: 'boolean' }
         },
         additionalProperties: false
@@ -8435,7 +8592,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       submit_button: {
         type: 'object',
         properties: {
-          color: { $ref: 'ThemeColor' },
+          color: { anyOf: [{ $ref: 'ThemeColor' }, { $ref: 'ThemeStoredColor' }, { type: 'null' }] },
           font_size: { $ref: 'ThemeFontSize' },
           font_family: { $ref: 'ThemeFontFamily' },
           font_weight: { type: 'string', enum: ['normal', 'bold'] },
@@ -8451,6 +8608,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     additionalProperties: false
   },
+  ThemeStoredColor: { type: 'string' },
+  ThemeStoredFieldSpace: { type: 'string' },
   ThemeStoredFontSize: { type: 'string', pattern: '^[0-9]+px$' },
   ThemeTextStyleInput: {
     type: 'object',
