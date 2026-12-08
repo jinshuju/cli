@@ -1783,7 +1783,7 @@ paths:
       description: |
         Sets the form's entry push URL `entry_post_url` and turns on pushing new entries (post_new_entry = true).
         OAuth scope: form_setting
-        The plan must support Webhook; otherwise returns 402 with an empty body.
+        The plan must support Webhook.
         The URL must be http or https and must not resolve to a private network address.
       operationId: createFormWebhook
       parameters:
@@ -1804,14 +1804,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
-          description: The plan does not support API v1 access (returns error_description), or the plan does not support Webhook (empty body)
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error_description:
-                    type: string
+          $ref: '#/components/responses/PaymentRequired'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -2630,11 +2623,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
-          description: The current plan does not include API v1, or `anti_cheating.enabled` is true and the plan does not include `防作弊`
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/PaymentRequired'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -2710,11 +2699,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
-          description: The current plan does not include API v1, or `anti_cheating.enabled` is true and the plan does not include `防作弊`
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/PaymentRequired'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -2915,6 +2900,75 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  "/forms/{form_token}/registry_setting":
+    get:
+      tags:
+      - Form Settings
+      summary: Show a registry form's publish layout
+      description: |
+        Returns the publish layout of a registry form, the editor's `发布样式`.
+        Only for registry forms (scene = registry); otherwise returns 400.
+        OAuth scope: form_setting
+      operationId: getRegistrySetting
+      parameters:
+      - $ref: '#/components/parameters/FormToken'
+      responses:
+        '200':
+          description: Registry settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrySetting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - Form Settings
+      summary: Update a registry form's publish layout
+      description: |
+        Sets the publish layout of a registry form, the editor's `发布样式`.
+        Only for registry forms (scene = registry); otherwise returns 400.
+        OAuth scope: form_setting
+      operationId: updateRegistrySetting
+      parameters:
+      - $ref: '#/components/parameters/FormToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrySettingInput'
+      responses:
+        '200':
+          description: The saved registry settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrySetting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          description: The body is not `application/json`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   "/forms/{form_token}/field_rules":
     get:
       tags:
@@ -3134,6 +3188,178 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/forms/{form_token}/data_enhancements":
+    get:
+      tags:
+      - Forms
+      summary: List the data enhancements
+      description: |
+        Returns the company and express lookups of the form, each filling read-only output fields after an entry is submitted.
+        OAuth scope: forms
+      operationId: listDataEnhancements
+      parameters:
+      - $ref: '#/components/parameters/FormToken'
+      responses:
+        '200':
+          description: List of data enhancements
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - count
+                - data
+                properties:
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DataEnhancement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+      - Forms
+      summary: Create a data enhancement
+      description: |
+        Adds a company or express lookup on a text field and creates its read-only output fields right after that field. Each entry whose trigger field is filled costs the form owner the lookup's `points` in AI points.
+        OAuth scope: forms
+        - A field takes one lookup; to change the outputs or the phone field, PATCH the one it has.
+      operationId: createDataEnhancement
+      parameters:
+      - $ref: '#/components/parameters/FormToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataEnhancementCreateInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnhancement'
+        '400':
+          description: The body does not follow this document, the trigger field is not a text field of the form or has a lookup already, or the phone field is not on the form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          description: The body is not `application/json`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/forms/{form_token}/data_enhancements/{id}":
+    patch:
+      tags:
+      - Forms
+      summary: Update a data enhancement
+      description: |
+        Changes the outputs or the phone field of a lookup. A new output gets its read-only field after the lookup's other ones; an output left out of `outputs` loses its field, and putting it back brings the field back with the values the entries had.
+        OAuth scope: forms
+      operationId: updateDataEnhancement
+      parameters:
+      - $ref: '#/components/parameters/FormToken'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The lookup's `id` from `GET /forms/{form_token}/data_enhancements`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataEnhancementUpdateInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnhancement'
+        '400':
+          description: The body does not follow this document, an output is not one of the lookup type, or a phone field is given to a company lookup or is not on the form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          description: The body is not `application/json`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - Forms
+      summary: Delete a data enhancement
+      description: |
+        Deletes a lookup together with its output fields and their data.
+        OAuth scope: forms
+      operationId: deleteDataEnhancement
+      parameters:
+      - $ref: '#/components/parameters/FormToken'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The lookup's `id` from `GET /forms/{form_token}/data_enhancements`
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   "/forms/{form_token}/cooperators":
@@ -11380,14 +11606,13 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     FormSettingBadRequest:
-      description: The generic error_description shape when the request does not follow this document; the errors/status shape when model validation fails; the paid_feature_required shape when a setting needs a higher plan
+      description: The generic error_description shape when the request does not follow this document; the errors/status shape when model validation fails
       content:
         application/json:
           schema:
             anyOf:
             - $ref: '#/components/schemas/Error'
             - $ref: '#/components/schemas/FormSettingSaveFailed'
-            - $ref: '#/components/schemas/PaidFeatureRequired'
     Unauthorized:
       description: 'Unauthenticated: the token is invalid or revoked'
       content:
@@ -12333,7 +12558,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/FormSetting'
         unusable_features:
-          description: Present only when the form uses paid features its account's plan lacks; the form saves, but submitting refuses until the account upgrades
+          description: Present only when the form uses paid features its account's plan lacks; an unavailable paid field can prevent submissions and an unavailable setting may take no effect
           allOf:
           - $ref: '#/components/schemas/PaidFeatureRequirement'
     FieldMap:
@@ -13529,7 +13754,7 @@ components:
       type: object
       title: DimensionInput
       additionalProperties: false
-      description: 'A column of a MatrixField or TableField. Besides private, a column takes the settings the form editor offers on a column of its type, checked as those of a field of that type: TextField: predefined_value, placeholder, minimum_length, maximum_length, limit_hint; TextArea: predefined_value, placeholder, minimum_length, maximum_length, limit_hint; NumberField: predefined_value, range_min, range_max, limit_hint; DateTimeField: precision, start_date, end_date, as_age, limit_hint; IdCardField: min_age, max_age, limit_hint; AttachmentField: max_size, max_file_quantity, media_type, limit_hint; MobileField: predefined_value; EmailField: none; TimeField: include_second; CheckBox: calculable, prompt; DropDown: calculable, prompt; CascadeDropDown: levels, prompt, calculable; FormulaField: formula, formula_display, result_display_type, result_display_as_date'
+      description: 'A column of a MatrixField or TableField. Besides private, a column takes the settings the form editor offers on a column of its type, checked as those of a field of that type: TextField: predefined_value, placeholder, minimum_length, maximum_length, limit_hint; TextArea: predefined_value, placeholder, minimum_length, maximum_length, limit_hint; NumberField: predefined_value, range_min, range_max, limit_hint; DateTimeField: precision, start_date, end_date, as_age, limit_hint; IdCardField: min_age, max_age, limit_hint; AttachmentField: max_size, max_file_quantity, media_type, limit_hint; MobileField: predefined_value; EmailField: none; TimeField: include_second; CheckBox: calculable, prompt; DropDown: calculable, prompt; CascadeDropDown: levels, prompts, calculable; FormulaField: formula, formula_display, result_display_type, result_display_as_date'
       required:
       - type
       - label
@@ -13760,7 +13985,7 @@ components:
           type:
           - string
           - 'null'
-          description: Text the drop-down shows before a choice is picked; null for the default. Only CheckBox / DropDown / CascadeDropDown columns take it
+          description: Text the drop-down shows before a choice is picked; null for the default. Only CheckBox / DropDown columns take it
         levels:
           type:
           - integer
@@ -13768,6 +13993,27 @@ components:
           minimum: 2
           maximum: 4
           description: Number of levels of the cascading drop-down; every choice path must reach this depth. Only CascadeDropDown columns take it
+        prompts:
+          type: object
+          additionalProperties: false
+          properties:
+            level_1:
+              type:
+              - string
+              - 'null'
+            level_2:
+              type:
+              - string
+              - 'null'
+            level_3:
+              type:
+              - string
+              - 'null'
+            level_4:
+              type:
+              - string
+              - 'null'
+          description: Text each level of the cascading drop-down shows before a choice is picked, keyed level_1 to level_N up to its levels; a level left out or null shows the default. Replaces the text of every level. A CascadeDropDown column takes no prompt; its read still gives prompt, deprecated, as level_1. Only CascadeDropDown columns take it
         formula:
           type: string
           description: The formula, calling only the functions in x-functions. A column of the same row is named by its api_code, or as $(cid) when it is created in the same request; a field of the form as parent.field_N, and a column of another matrix or table field as parent.field_N.field_M, as the column reads its formula back; e.g. $(price) * $(qty). A new formula column takes one, and it cannot be emptied. Used instead of formula_display when both are given. Only FormulaField columns take it
@@ -14126,8 +14372,8 @@ components:
       description: |
         The `setting` used when creating / editing a form. Only the keys below are accepted. A write describes the resulting state: omitted keys keep their current values.
         - Passing only `success_message` automatically sets `success_message_style` to `text`; passing only `success_message_rich_text` sets it to `rich_text`.
-        - Changing `success_message_rich_text` requires a plan that includes "Success page rich text". Writing `success_message_style` as `rich_text` (passed, written back as read, or implied by passing only `success_message_rich_text`) also needs "Distribution poster" and "Certificate"; on other plans with "Success page rich text" pass `text`. Otherwise the request is refused with 400. A plan without "Success page rich text" may still write back the `rich_text` style it read; it is saved as `text`.
-        - Switching `entry_submit_mode` to `redirect`, or changing the saved `success_redirect_url` / `success_redirect_fields`, requires a plan that includes "Success redirect", or the request is refused with 400; writing back the values read is accepted. Any other `entry_submit_mode` clears the redirect URL and fields.
+        - Changing `success_message_rich_text` requires a plan that includes "Success page rich text". Switching `success_message_style` to `rich_text` also needs "Distribution poster" and "Certificate". If the current style is already `rich_text`, a plan with "Success page rich text" can change its content. An unsupported change returns 402.
+        - Switching `entry_submit_mode` to `redirect`, or changing the saved `success_redirect_url` / `success_redirect_fields`, requires a plan that includes "Success redirect", or the request is refused with 402; writing back the values read is accepted. Any other `entry_submit_mode` clears the redirect URL and fields.
         - `submission_region_limited=true` requires a plan that includes "Submission region limit" and at least one item in `submission_regions`.
         - `merchant_account_id` (小金商户) cannot be bound together with `wxpay_account_id` / `alipay_account_id`; a newly passed payment account must belong to the current account. The request that binds a new one sets `payment_way` to `third_party` and turns `payment_expirable` on unless passed or already `false`; on an existing form, a request that binds no new account does not change them on its own. A form created with a non-empty `setting` starts with `payment_expirable` on unless it is passed.
         - `payment_way` `display_only`, `mock` or `none` unbinds the payment accounts and takes no account in the same request; `third_party` needs one. Unbinding every account turns `third_party` into `none`. `mock` is refused while the account has a payment account.
@@ -14184,7 +14430,7 @@ components:
           description: Text of that button; null or an empty string shows the scene's default text
         edit_entry_on_success:
           type: boolean
-          description: Let the submitter edit that entry from the button; applies while show_entry_on_success is on. Turning it on needs a plan that includes `填写者修改已填数据`, otherwise 400
+          description: Let the submitter edit that entry from the button; applies while show_entry_on_success is on. Turning it on needs a plan that includes `填写者修改已填数据`, otherwise 402
         show_serial_number_on_success:
           type: boolean
         ending_actions_display_order:
@@ -16268,7 +16514,13 @@ components:
           description: api_code of the trigger field. An associated or display field of a form association is named `<association api_code>_associated_<its api_code in the associated form>`, e.g. `field_1_associated_field_2`; it can be a trigger when a field of its type can, and takes the comparators and choices of that field in the associated form. The form association itself cannot be a trigger
         comparator:
           type: string
-          description: Comparator, defaults to the first one the field supports; an unsupported one returns 400 listing the available comparators
+          enum:
+          - equal
+          - none_in
+          - between
+          - like
+          - not_like
+          description: 'What the trigger field takes, by type: like / not_like on TextField, TextArea, EmailField, MobileField, IdCardField, NameField, TelephoneField, LinkField, FillInBlank, ShortAnswer; equal / none_in on RadioButton, CheckBox, DropDown, SortField, ReservationField, ImageRadioButton, ImageCheckBox, SingleSelect, MultiSelect, ImageSingleSelect, ImageMultiSelect, TrueOrFalse, DropDownSelect, Department, Grade; between on RatingField, NpsField, Rating, Nps; equal on CascadeDropDown. Defaults to the first of them. equal holds when the answer has any of the values, none_in when it has none of them'
         value:
           type:
           - string
@@ -17135,7 +17387,7 @@ components:
           - redirect
           - reports
           - exam_score
-          description: Only show_message while the lucky wheel is on; switching to redirect, or changing the saved success_redirect_url / success_redirect_fields, needs a plan that includes "Success redirect" (400 otherwise), and any other mode clears them
+          description: Only show_message while the lucky wheel is on; switching to redirect, or changing the saved success_redirect_url / success_redirect_fields, needs a plan that includes "Success redirect" (402 otherwise), and any other mode clears them
         success_redirect_url:
           type: string
           description: Must be a valid URL when entry_submit_mode is redirect
@@ -17153,6 +17405,7 @@ components:
           description: Text of the success page button that opens the entry just submitted; null or an empty string shows the scene's default text
         edit_entry_on_success:
           type: boolean
+          description: Turning it on needs a plan that includes submitter editing
         show_serial_number_on_success:
           type: boolean
         ending_actions_display_order:
@@ -17232,7 +17485,7 @@ components:
           description: Language of the fill page's built-in text (buttons, validation messages, the default success message); the form's own name, description and fields are not translated
         entry_post_url:
           type: string
-          description: Webhook push URL; must be a valid URL
+          description: Webhook push URL; setting or changing it, or newly enabling a push with a saved URL, needs a plan with Webhook
         post_new_entry:
           type: boolean
         post_updated_entry:
@@ -17270,7 +17523,7 @@ components:
           additionalProperties: false
         gen_code_enabled:
           type: boolean
-          description: Give each entry a confirmation code shown on the success page; saved on any plan, but without "Confirmation code" in the plan no code is given on submit
+          description: Give each entry a confirmation code shown on the success page; turning it on needs a plan that includes "Confirmation code"
         gen_code_label:
           type: string
           minLength: 2
@@ -17282,7 +17535,7 @@ components:
           - d8
           - d12
           - custom
-          description: d8 / d12 are random 8 / 12 digit codes; custom builds the code from `gen_code_rules`; without "Custom code rules" in the plan no code is given on submit
+          description: d8 / d12 are random 8 / 12 digit codes; switching to custom or changing its rules requires "Custom code rules"
         gen_code_rules:
           type: array
           description: Replaces all rules; parts join in order, and a custom code needs exactly one auto_count rule
@@ -17482,7 +17735,7 @@ components:
       properties:
         enabled:
           type: boolean
-          description: Whether anti-cheating is in effect; false once the plan no longer includes it, even if it was turned on
+          description: Whether anti-cheating is turned on in the stored settings; check the form's unusable_features to see whether the plan still includes it
         copying_disabled:
           type: boolean
           description: Questions cannot be copied
@@ -17504,7 +17757,7 @@ components:
       properties:
         enabled:
           type: boolean
-          description: Turns anti-cheating on; true needs a plan that includes `防作弊`
+          description: Turning anti-cheating on needs a plan that includes `防作弊`
         copying_disabled:
           type: boolean
           description: Questions cannot be copied
@@ -17626,7 +17879,7 @@ components:
           - explaination
           - none
           - answer
-          description: Forced to none when the plan does not support showing scores
+          description: Changing to a different mode other than none requires a plan that supports showing scores
         show_timeout:
           type: boolean
           description: 'Turns on the exam time limit. Mutually exclusive with required on exam question fields: passing true returns 400 when the form already has a required question; once on, question fields can no longer be set as required (required on examinee info fields is unaffected)'
@@ -18151,7 +18404,7 @@ components:
           - reports
           - customize
           - none
-          description: Forced to none when the plan does not support evaluation reports
+          description: Changing to a different mode other than none requires a plan that supports evaluation reports
         show_report_score:
           type: boolean
         show_report_radar:
@@ -18861,29 +19114,44 @@ components:
       description: Request body of PATCH /forms/{form_token}/theme; contains at least one theme operation key
       properties:
         primary_color:
-          $ref: '#/components/schemas/ThemeColor'
-          description: Theme color of the buttons and of selected choices, e.g. "#FBBF24"
+          anyOf:
+          - $ref: '#/components/schemas/ThemeColor'
+          - $ref: '#/components/schemas/ThemeStoredColor'
+          - type: 'null'
+          description: Theme color of the buttons and of selected choices, e.g. "#FBBF24"; null clears it, the form then using the default
         dominant_color:
-          type: string
-          pattern: "^#[0-9a-fA-F]{6}$"
+          type:
+          - string
+          - 'null'
+          pattern: "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
           description: |-
-            The color the form's text sits on, as a 6-digit hex color, e.g. "#1E3A8A". Only whether it is light (WCAG relative luminance above 0.179) or dark matters: a dark one puts the form in dark mode and turns the header, field label and choice text white, a light one turns them black.
-            Like the web editor's background setting, it overwrites those three text colors every time, colors set on their own before included; to keep one, send it in `typography` in the same request.
+            The color the form's text sits on, as a 6-digit hex color, e.g. "#1E3A8A"; the 8-digit one the web editor saves, as read back, is taken too, its alpha ignored. Only whether it is light (WCAG relative luminance above 0.179) or dark matters: a dark one puts the form in dark mode and turns the header, field label and choice text white, a light one turns them black.
+            Like the web editor's background setting, it overwrites those three text colors whenever it differs from the form's current one, colors set on their own before included; to keep one, send it in `typography` in the same request.
             Pass it whenever you change `wallpaper` or `form_container.background_color`; otherwise the form keeps its current light or dark look. Work it out from what shows behind the text: on a card layout, the page background color or the main color of the background image; on other layouts, the form container's color, mixed with the page background as far as the container is see-through. If you cannot see the background image, leave `dominant_color` out rather than guess.
+            null clears it and leaves the text colors as they are.
         wallpaper:
           type: object
           description: Page background, either a color or an image; setting only one of them removes the other, along with the preset background image that comes with the theme template
           properties:
             background_color:
-              $ref: '#/components/schemas/ThemeColor'
+              anyOf:
+              - $ref: '#/components/schemas/ThemeColor'
+              - $ref: '#/components/schemas/ThemeStoredColor'
+              - type: 'null'
+              description: null clears the color and keeps the background image
+            has_background_image:
+              type: boolean
+              description: Ignored on write
             background_image_url:
-              type: string
-              description: The server fetches this URL and uses it as the background image
+              type:
+              - string
+              - 'null'
+              description: The server fetches this URL and uses it as the background image; null is the same as leaving it out
             background_image_attachment_id:
               type:
               - string
               - 'null'
-              description: attachment_id returned by "Upload a form image" (image_type=wallpaper); an empty string removes the current background image. Lower priority than background_image_url
+              description: The background image read back, or the attachment_id returned by "Upload a form image" (image_type=wallpaper); given with background_image_url, as read back, it wins and the image is kept as it is. An empty string removes the current background image; null is the same as leaving it out
           additionalProperties: false
         header:
           type: object
@@ -18893,30 +19161,24 @@ components:
               type: string
               enum:
               - none
-              - text
               - image
               - carousel
-              description: When omitted, follows what is passed with it, `image` for a header image and `carousel` for `carousel_images`. `text` only on a header that already is `text`, as read back; neither the web editor nor the fill page shows header text, so a header cannot be switched to it. Setting `type` to `none` alone hides the header and keeps its image and carousel, so `has_header_image` stays true when the header had an image
-            text:
-              type: string
-              description: Only the text the header already has, which then stays as it is; neither the web editor nor the fill page shows header text, so any other is refused
-            background_color:
-              $ref: '#/components/schemas/ThemeColor'
-            text_style:
-              type: object
-              description: Text style; keys use underscores (e.g. font_size, text_align) and are merged into the existing style; the style read back can be sent as it is
-              additionalProperties:
-                type: string
+              description: When omitted, follows what is passed with it, `image` for a header image and `carousel` for `carousel_images`. Setting `type` to `none` alone hides the header and keeps its image and carousel, so `has_header_image` stays true when the header had an image
+            has_header_image:
+              type: boolean
+              description: Ignored on write
             header_image_url:
-              type: string
-              description: The server fetches this URL and uses it as the header image
+              type:
+              - string
+              - 'null'
+              description: The server fetches this URL and uses it as the header image; null is the same as leaving it out
             header_image_base64:
               type: string
               description: Base64-encoded header image; takes precedence over header_image_url
             carousel_images:
               type: array
               maxItems: 5
-              description: Carousel images; replaced as a whole and shown in array order. An empty list is refused; to stop showing the carousel, leave it out and set `type` to `none` or `image`
+              description: Carousel images; replaced as a whole and shown in array order. An empty list is refused on a header with a carousel; to stop showing the carousel, leave it out and set `type` to `none` or `image`
               items:
                 type: object
                 description: Provide one of image_url / attachment_id; given both, as read back, attachment_id is used and the image is kept as it is
@@ -18931,7 +19193,7 @@ components:
               type:
               - string
               - 'null'
-              description: The same images `carousel_images[].attachment_id` takes; a slide uploaded as image_type carousel is copied into a new header image, and the carousel keeps the slide. A carousel the web editor saved as just the header image follows it. An empty string removes the current header image; pass `type` with it (e.g. `none`), or the header switches back to `image`. Lowest priority
+              description: The same images `carousel_images[].attachment_id` takes; a slide uploaded as image_type carousel is copied into a new header image, and the carousel keeps the slide. A carousel the web editor saved as just the header image follows it. Given with header_image_url, as read back, it wins and the image is kept as it is. An empty string removes the current header image; pass `type` with it (e.g. `none`), or the header switches back to `image`. null is the same as leaving it out
           additionalProperties: false
         typography:
           type: object
@@ -18978,20 +19240,39 @@ components:
               $ref: '#/components/schemas/ThemeTextStyleInput'
             choice_style:
               $ref: '#/components/schemas/ThemeTextStyleInput'
+            field_space:
+              anyOf:
+              - type: string
+                enum:
+                - 32px
+                - 40px
+                - 48px
+              - $ref: '#/components/schemas/ThemeStoredFieldSpace'
+              - type: 'null'
+              description: Space between fields; null clears it, the form then using 40px. Not shown on a card layout or a survey
             show_part_description:
               type: boolean
               description: Folds a long form description, with a button to unfold it
           additionalProperties: false
         form_container:
           type: object
+          description: Form container; a color or border_width set to null is cleared, the form then using the default
           properties:
             background_color:
-              $ref: '#/components/schemas/ThemeColor'
+              anyOf:
+              - $ref: '#/components/schemas/ThemeColor'
+              - $ref: '#/components/schemas/ThemeStoredColor'
+              - type: 'null'
             border_color:
-              $ref: '#/components/schemas/ThemeColor'
+              anyOf:
+              - $ref: '#/components/schemas/ThemeColor'
+              - $ref: '#/components/schemas/ThemeStoredColor'
+              - type: 'null'
               description: Border color of the form container, e.g. "#E5E7EB"
             border_width:
-              type: string
+              type:
+              - string
+              - 'null'
               enum:
               - '0'
               - 0px
@@ -19000,6 +19281,7 @@ components:
               - 3px
               - 4px
               - 5px
+              -
               description: Border width of the form container
             shadow:
               type: boolean
@@ -19010,7 +19292,11 @@ components:
           description: Buttons; color, font and border apply to every button on the form, alignment, fixed_to_bottom_in_mobile and hidden to the submit button. The submit button's text is set through the form setting's `wording.submit`
           properties:
             color:
-              $ref: '#/components/schemas/ThemeColor'
+              anyOf:
+              - $ref: '#/components/schemas/ThemeColor'
+              - $ref: '#/components/schemas/ThemeStoredColor'
+              - type: 'null'
+              description: Text color of the buttons; null clears it, the buttons then using the default
             font_size:
               $ref: '#/components/schemas/ThemeFontSize'
             font_family:
@@ -19074,6 +19360,12 @@ components:
         - 22px
         - 24px
       - $ref: '#/components/schemas/ThemeStoredFontSize'
+    ThemeStoredColor:
+      type: string
+      description: A color other than hex or rgb() / rgba(), left by an old theme, taken only as the color the theme already has (as read back); any other is refused
+    ThemeStoredFieldSpace:
+      type: string
+      description: A spacing the web editor does not offer, taken only as the spacing the theme already has (as read back); any other is refused
     ThemeStoredFontSize:
       type: string
       pattern: "^[0-9]+px$"
@@ -19143,33 +19435,27 @@ components:
               type:
               - string
               - 'null'
+            background_image_attachment_id:
+              type:
+              - string
+              - 'null'
         header:
           type: object
           properties:
             type:
-              type:
-              - string
-              - 'null'
+              type: string
               enum:
               - none
-              - text
               - image
               - carousel
-              -
-              description: "`text` on a form made before; neither the web editor nor the fill page shows header text"
-            text_style:
-              type: object
-              description: Keys as `header.text_style` takes them, underscored, with font_size in px
-              additionalProperties:
-                type: string
-            background_color:
-              type:
-              - string
-              - 'null'
             has_header_image:
               type: boolean
               description: Whether the header holds an image; a header of type `none` keeps its image, so this can be true while the fill page shows no header
             header_image_url:
+              type:
+              - string
+              - 'null'
+            header_image_attachment_id:
               type:
               - string
               - 'null'
@@ -19209,10 +19495,6 @@ components:
               type:
               - string
               - 'null'
-            max_width:
-              type:
-              - string
-              - 'null'
             border_color:
               type:
               - string
@@ -19224,8 +19506,6 @@ components:
             shadow:
               type: boolean
               description: Whether the shadow around the form container is on; a card layout or a beautiform-look form never shows one
-            indent_on_large_phone:
-              type: boolean
         submit_button:
           type: object
           properties:
@@ -19252,8 +19532,6 @@ components:
               - center
               - right
             fixed_to_bottom_in_mobile:
-              type: boolean
-            shadow:
               type: boolean
             hidden:
               type: boolean
@@ -19325,6 +19603,30 @@ components:
         url:
           type: string
           description: Image URL, returned only when `image_type=description`; put it in the `<img src>` of a form description or field description
+    RegistrySetting:
+      type: object
+      required:
+      - fill_layout
+      properties:
+        fill_layout:
+          type: string
+          enum:
+          - form
+          - landing_page
+          description: form (`表单`) fills in on a full page; landing_page (`落地页`) shows a landing page whose fill area slides up as a half sheet on a phone
+    RegistrySettingInput:
+      type: object
+      description: Request body of PATCH /forms/{form_token}/registry_setting
+      additionalProperties: false
+      required:
+      - fill_layout
+      properties:
+        fill_layout:
+          type: string
+          enum:
+          - form
+          - landing_page
+          description: form (`表单`) fills in on a full page; landing_page (`落地页`) shows a landing page whose fill area slides up as a half sheet on a phone
     QuickpaySetting:
       type: object
       required:
@@ -19688,6 +19990,7 @@ components:
       - field_api_code
       - field_label
       - protected
+      - editable
       properties:
         field_api_code:
           type: string
@@ -19697,6 +20000,9 @@ components:
         protected:
           type: boolean
           description: Shown masked
+        editable:
+          type: boolean
+          description: Visitors who find a row by a search may change this value
     ArtifactDataSearchFieldRule:
       type: object
       description: One way to look rows up; the rules are alternatives a visitor picks from
@@ -20037,6 +20343,7 @@ components:
           - id
           - version
           - title
+          - room
           properties:
             id:
               type: string
@@ -20046,6 +20353,9 @@ components:
               - 'null'
             title:
               type: string
+            room:
+              type: boolean
+              description: The version connects to a room (`gd.room`), whose owner opens the share link with `login=1` to host it
         banned:
           type: boolean
           description: The published version was banned for its content, so the link opens to no one until another version is published
@@ -20573,19 +20883,15 @@ components:
             type: string
         sorted_columns:
           type: array
-          description: Column display order, by position ascending
+          description: Column display order
           items:
             type: object
             required:
             - api_code
-            - position
             properties:
               api_code:
                 type: string
                 description: Field api_code
-              position:
-                type: integer
-                description: Column position, starting at 1
         kanban_group_by_api_code:
           type:
           - string
@@ -20737,7 +21043,7 @@ components:
             $ref: '#/components/schemas/FormViewSortRule'
         sorted_columns:
           type: array
-          description: Column display order, replaced as a whole; position is generated from 1 in array order
+          description: Column display order, replaced as a whole
           items:
             type: object
             required:
@@ -20771,6 +21077,11 @@ components:
                 - min
                 - max
             additionalProperties: false
+        grid_frozen_boundary_api_code:
+          type:
+          - string
+          - 'null'
+          description: api_code of a column of this form, saved as where a grid view's frozen columns end, or null for none; only a grid view takes a new one
         filter:
           type: array
           description: Array of filters, replaced as a whole; an empty array clears the filters; returns 422 when it is not an array or has a serial_number or creator_id condition, which a view cannot keep
@@ -29112,6 +29423,7 @@ components:
           type:
           - string
           - 'null'
+          description: Fill page description; null when `status.key` is not `open` or `fill_frequency_limited`, or when the page opens only to WeChat followers or in WeCom
         fill_url:
           type: string
           description: Fill page URL
@@ -29158,12 +29470,12 @@ components:
                 type: string
         fields:
           type: array
-          description: Fields on the fill page, in fill order; for a form view, labels, descriptions and required flags follow the view; an exam that draws questions at random lists one draw per call, as each opening of the page does
+          description: Fields on the fill page, in fill order; empty when `status.key` is not `open` or `fill_frequency_limited`, or when the page opens only to WeChat followers or in WeCom; for a form view, labels, descriptions and required flags follow the view; an exam that draws questions at random lists one draw per call, as each opening of the page does
           items:
             $ref: '#/components/schemas/FieldMap'
         predefined_values:
           type: object
-          description: For a `/pf/` link whose page is open (`status.key` is `open`), the preset values of the fields the page shows, keyed by field api_code; a submission keeps them whatever it says
+          description: For a `/pf/` link whose page is open (`status.key` is `open`) and does not open only to WeChat followers or in WeCom, the preset values of the fields the page shows, keyed by field api_code; a submission keeps them whatever it says
           additionalProperties: true
         manageable:
           type: object
@@ -42638,7 +42950,7 @@ components:
       type: object
       title: FieldDimensionInput
       additionalProperties: false
-      description: 'A column in fields.update, found by api_code; a column sent back as read changes nothing, and a setting sent back as read keeps what the column holds, even a value a change could not set, so a limit given on a setting is checked on a change only. A setting an earlier read gave and the column no longer reads is taken back at the value the column holds, and refused otherwise. Besides private, a column takes the settings the form editor offers on a column of its type, checked as those of a field of that type: TextField: predefined_value, placeholder, minimum_length, maximum_length, limit_hint; TextArea: predefined_value, placeholder, minimum_length, maximum_length, limit_hint; NumberField: predefined_value, range_min, range_max, limit_hint; DateTimeField: precision, start_date, end_date, as_age, limit_hint; IdCardField: min_age, max_age, limit_hint; AttachmentField: max_size, max_file_quantity, media_type, limit_hint; MobileField: predefined_value; EmailField: none; TimeField: include_second; CheckBox: calculable, prompt; DropDown: calculable, prompt; CascadeDropDown: levels, prompt, calculable; FormulaField: formula, formula_display, result_display_type, result_display_as_date'
+      description: 'A column in fields.update, found by api_code; a column sent back as read changes nothing, and a setting sent back as read keeps what the column holds, even a value a change could not set, so a limit given on a setting is checked on a change only. A setting an earlier read gave and the column no longer reads is taken back at the value the column holds, and refused otherwise. Besides private, a column takes the settings the form editor offers on a column of its type, checked as those of a field of that type: TextField: predefined_value, placeholder, minimum_length, maximum_length, limit_hint; TextArea: predefined_value, placeholder, minimum_length, maximum_length, limit_hint; NumberField: predefined_value, range_min, range_max, limit_hint; DateTimeField: precision, start_date, end_date, as_age, limit_hint; IdCardField: min_age, max_age, limit_hint; AttachmentField: max_size, max_file_quantity, media_type, limit_hint; MobileField: predefined_value; EmailField: none; TimeField: include_second; CheckBox: calculable, prompt; DropDown: calculable, prompt; CascadeDropDown: levels, prompts, calculable; FormulaField: formula, formula_display, result_display_type, result_display_as_date'
       required:
       - type
       - label
@@ -42859,12 +43171,33 @@ components:
           type:
           - string
           - 'null'
-          description: Text the drop-down shows before a choice is picked; null for the default. Only CheckBox / DropDown / CascadeDropDown columns take it
+          description: Text the drop-down shows before a choice is picked; null for the default. Only CheckBox / DropDown columns take it
         levels:
           type:
           - integer
           - 'null'
           description: Number of levels of the cascading drop-down; every choice path must reach this depth (2 to 4 on a change). Only CascadeDropDown columns take it
+        prompts:
+          type: object
+          additionalProperties: false
+          properties:
+            level_1:
+              type:
+              - string
+              - 'null'
+            level_2:
+              type:
+              - string
+              - 'null'
+            level_3:
+              type:
+              - string
+              - 'null'
+            level_4:
+              type:
+              - string
+              - 'null'
+          description: Text each level of the cascading drop-down shows before a choice is picked, keyed level_1 to level_N up to its levels; a level left out or null shows the default. Replaces the text of every level. A CascadeDropDown column takes no prompt; its read still gives prompt, deprecated, as level_1. Only CascadeDropDown columns take it
         formula:
           type: string
           description: The formula, calling only the functions in x-functions. A column of the same row is named by its api_code, or as $(cid) when it is created in the same request; a field of the form as parent.field_N, and a column of another matrix or table field as parent.field_N.field_M, as the column reads its formula back; e.g. $(price) * $(qty). A new formula column takes one, and it cannot be emptied. Used instead of formula_display when both are given. Only FormulaField columns take it
@@ -42967,12 +43300,6 @@ components:
           type: boolean
         quota_recoverable:
           type: boolean
-        prompts:
-          type: object
-          additionalProperties:
-            type:
-            - string
-            - 'null'
         display_as_percentage:
           type: boolean
         thousands_separator:
@@ -43227,6 +43554,7 @@ components:
       - private
       - levels
       - prompt
+      - prompts
       - calculable
       - choices
       - api_code_alias
@@ -43249,6 +43577,27 @@ components:
           type:
           - string
           - 'null'
+          deprecated: true
+        prompts:
+          type: object
+          additionalProperties: false
+          properties:
+            level_1:
+              type:
+              - string
+              - 'null'
+            level_2:
+              type:
+              - string
+              - 'null'
+            level_3:
+              type:
+              - string
+              - 'null'
+            level_4:
+              type:
+              - string
+              - 'null'
         calculable:
           type: boolean
         choices:
@@ -45193,3 +45542,158 @@ components:
           type:
           - string
           - 'null'
+    DataEnhancementCreateInput:
+      title: DataEnhancementCreateInput
+      oneOf:
+      - $ref: '#/components/schemas/CompanyDataEnhancementCreateInput'
+      - $ref: '#/components/schemas/ExpressDataEnhancementCreateInput'
+      discriminator:
+        propertyName: type
+        mapping:
+          company: "#/components/schemas/CompanyDataEnhancementCreateInput"
+          express: "#/components/schemas/ExpressDataEnhancementCreateInput"
+    CompanyDataEnhancementCreateInput:
+      type: object
+      title: CompanyDataEnhancementCreateInput
+      additionalProperties: false
+      required:
+      - type
+      - trigger_field_api_code
+      - outputs
+      properties:
+        type:
+          type: string
+          enum:
+          - company
+        trigger_field_api_code:
+          type: string
+          description: A single-line or multi-line text field holding the company name
+        outputs:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - tax_number
+            - legal_person
+            - status
+            - registered_capital
+            - established_on
+            - address
+            - bank_name
+            - bank_account
+    ExpressDataEnhancementCreateInput:
+      type: object
+      title: ExpressDataEnhancementCreateInput
+      additionalProperties: false
+      required:
+      - type
+      - trigger_field_api_code
+      - outputs
+      properties:
+        type:
+          type: string
+          enum:
+          - express
+        trigger_field_api_code:
+          type: string
+          description: A single-line or multi-line text field holding the express number
+        outputs:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - state
+            - company
+            - latest_trace
+            - updated_at
+        phone_field_api_code:
+          type: string
+          description: The field holding the phone number SF Express and ZTO Express need
+    DataEnhancementUpdateInput:
+      type: object
+      title: DataEnhancementUpdateInput
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        outputs:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - tax_number
+            - legal_person
+            - status
+            - registered_capital
+            - established_on
+            - address
+            - bank_name
+            - bank_account
+            - state
+            - company
+            - latest_trace
+            - updated_at
+          description: The outputs wanted, of the lookup type; an output left out loses its field
+        phone_field_api_code:
+          type:
+          - string
+          - 'null'
+          description: 'Express lookups only: the field holding the phone number SF Express and ZTO Express need'
+    DataEnhancement:
+      type: object
+      title: DataEnhancement
+      required:
+      - id
+      - type
+      - trigger_field_api_code
+      - outputs
+      - points
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+          - company
+          - express
+        trigger_field_api_code:
+          type: string
+        phone_field_api_code:
+          type:
+          - string
+          - 'null'
+          description: Express lookups only
+        outputs:
+          type: array
+          items:
+            type: object
+            required:
+            - output
+            - field_api_code
+            properties:
+              output:
+                type: string
+                enum:
+                - tax_number
+                - legal_person
+                - status
+                - registered_capital
+                - established_on
+                - address
+                - bank_name
+                - bank_account
+                - state
+                - company
+                - latest_trace
+                - updated_at
+              field_api_code:
+                type: string
+                description: The read-only field it fills
+        points:
+          type: integer
+          description: AI points each entry costs the form owner for this lookup
