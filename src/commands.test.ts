@@ -1120,28 +1120,36 @@ test('form copy takes the notification rules along only when asked', async () =>
   assert.deepEqual(mock.requests[1].body, { name: '第二期', with_notification_rules: true });
 });
 
-test('artifact list searches titles with --name and pages by row offset', async () => {
+test('artifact list searches titles with --name, lists one source with --source and pages by row offset', async () => {
   const mock = createMockClient();
   const run = (args: string[]) => cli(['artifact', 'list', ...args], { env: WRITE_ENV, client: mock.client });
 
   await run([]);
   await run(['--name', '周报', '--limit', '5', '--next', '50']);
+  await run(['--source', 'shared']);
+  await run(['--source', 'created', '--name', '周报']);
   const cursor = await run(['--next', 'abc']);
+  const source = await run(['--source', 'mine']);
 
   assert.deepEqual(mock.requests.map(url), [
     '/api/v1/artifacts',
-    '/api/v1/artifacts?q=%E5%91%A8%E6%8A%A5&limit=5&next=50'
+    '/api/v1/artifacts?q=%E5%91%A8%E6%8A%A5&limit=5&next=50',
+    '/api/v1/artifacts?source=shared',
+    '/api/v1/artifacts?q=%E5%91%A8%E6%8A%A5&source=created'
   ]);
   // The cursor is a row offset, which is what openapi.yaml says it is.
   assert.equal(cursor.exitCode, 2);
   assert.match(cursor.stderr, /next must be an integer/);
-  assert.equal(mock.requests.length, 2);
+  assert.equal(source.exitCode, 2);
+  assert.match(source.stderr, /--source must be one of created, shared/);
+  assert.equal(mock.requests.length, 4);
 });
 
-test('artifact list reads as title, the version id to share, audience, the conversation that changed it last and delivery time; json keeps every key', async () => {
-  const shared = {
+test('artifact list reads as title, the version id to share, your role, audience, the conversation that changed it last and delivery time; json keeps every key', async () => {
+  const published = {
     id: '6512a1c2d3e4f5a6b7c8d9a1',
     title: '八月报告.html',
+    role: 'creator',
     versions_count: 2,
     latest_version: {
       id: '6512a1c2d3e4f5a6b7c8d9d3',
@@ -1159,13 +1167,14 @@ test('artifact list reads as title, the version id to share, audience, the conve
       published_version: { id: '6512a1c2d3e4f5a6b7c8d9d3', version: 2, title: '八月报告.html' }
     }
   };
-  const unshared = {
-    ...shared,
+  const unpublished = {
+    ...published,
     id: '6512a1c2d3e4f5a6b7c8d9a2',
     title: '名单.csv',
+    role: 'manager',
     versions_count: 1,
     latest_version: {
-      ...shared.latest_version,
+      ...published.latest_version,
       id: '6512a1c2d3e4f5a6b7c8d9d4',
       version: 1,
       media_type: 'text/csv',
@@ -1174,7 +1183,24 @@ test('artifact list reads as title, the version id to share, audience, the conve
     },
     published_artifact: null
   };
-  const listing = { total: 2, count: 2, data: [shared, unshared], next: null };
+  // Shared by a colleague: the conversations are theirs, so the API answers null for both.
+  const sharedWithYou = {
+    ...published,
+    id: '6512a1c2d3e4f5a6b7c8d9a3',
+    title: '九月看板.html',
+    role: 'viewer',
+    versions_count: 1,
+    latest_version: {
+      ...published.latest_version,
+      id: '6512a1c2d3e4f5a6b7c8d9d5',
+      version: 1,
+      created_at: '2026-10-18T08:00:00+08:00',
+      conversation_url: null
+    },
+    created_conversation_url: null,
+    published_artifact: null
+  };
+  const listing = { total: 3, count: 3, data: [published, unpublished, sharedWithYou], next: null };
   const client = {
     async request<T>(): Promise<T> {
       return listing as T;
@@ -1184,15 +1210,19 @@ test('artifact list reads as title, the version id to share, audience, the conve
   const text = await cli(['artifact', 'list'], { env: WRITE_ENV, client, width: 240 });
   const json = await cli(['artifact', 'list', '--output', 'json'], { env: WRITE_ENV, client });
 
-  assert.match(text.stdout, /title\s+version_id\s+media_type\s+versions\s+audience\s+conversation_url\s+updated_at/);
   assert.match(
     text.stdout,
-    /八月报告\.html\s+6512a1c2d3e4f5a6b7c8d9d3\s+text\/html\s+2\s+public\s+https:\/\/next\.jinshuju\.net\/jiri\/c0ffee\s+2026-10-20/
+    /title\s+version_id\s+role\s+media_type\s+versions\s+audience\s+conversation_url\s+updated_at/
   );
   assert.match(
     text.stdout,
-    /名单\.csv\s+6512a1c2d3e4f5a6b7c8d9d4\s+text\/csv\s+1\s+https:\/\/next\.jinshuju\.net\/jiri\/beef\s+2026-10-19/
+    /八月报告\.html\s+6512a1c2d3e4f5a6b7c8d9d3\s+creator\s+text\/html\s+2\s+public\s+https:\/\/next\.jinshuju\.net\/jiri\/c0ffee\s+2026-10-20/
   );
+  assert.match(
+    text.stdout,
+    /名单\.csv\s+6512a1c2d3e4f5a6b7c8d9d4\s+manager\s+text\/csv\s+1\s+https:\/\/next\.jinshuju\.net\/jiri\/beef\s+2026-10-19/
+  );
+  assert.match(text.stdout, /九月看板\.html\s+6512a1c2d3e4f5a6b7c8d9d5\s+viewer\s+text\/html\s+1\s+2026-10-18/);
   assert.deepEqual(JSON.parse(json.stdout), listing);
 });
 

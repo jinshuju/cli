@@ -1367,6 +1367,7 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/artifacts',
     parameters: [
       { name: 'q', in: 'query', schema: { type: 'string' } },
+      { name: 'source', in: 'query', schema: { type: 'string', enum: ['created', 'shared'] } },
       { name: 'limit', in: 'query', schema: { type: 'integer' } },
       { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
       { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },

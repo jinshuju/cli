@@ -1,5 +1,5 @@
 import { PAGINATION_OPTIONS, UsageError } from '../options.js';
-import { bodyChoices, call } from '../spec.js';
+import { bodyChoices, call, choices } from '../spec.js';
 import { isRecord } from '../values.js';
 import { LISTING, given, paging, requiredOption, rowsForReading } from './shared.js';
 import type { ArgSpec, Command } from './types.js';
@@ -40,14 +40,17 @@ function artifactVersion(value: string): string {
 
 /**
  * A row as a person scans it: what the file is, the version id the share
- * commands take, who its link is open to, and the conversation that changed it
- * last. The version's own page, its download link, the conversation that made
- * the artifact and the published version are in `--output json`.
+ * commands take, your role on it, who its link is open to, and the conversation
+ * that changed it last. The version's own page, its download link, the
+ * conversation that made the artifact and the published version are in
+ * `--output json`.
  */
 function artifactsForReading(body: unknown): unknown {
   return rowsForReading(body, (row) => ({
     title: row.title,
     version_id: isRecord(row.latest_version) ? row.latest_version.id : undefined,
+    // Ahead of media_type, whose Office types are wide enough to push what follows out of a piped table.
+    role: row.role,
     media_type: isRecord(row.latest_version) ? row.latest_version.media_type : undefined,
     versions: row.versions_count,
     audience: isRecord(row.published_artifact) ? row.published_artifact.allowed_audience : undefined,
@@ -59,11 +62,17 @@ function artifactsForReading(body: unknown): unknown {
 export const ARTIFACT: readonly Command[] = [
   {
     path: ['artifact', 'list'],
-    summary: 'List the artifacts Jiri made for you, newest first, each with its conversation link and share state',
+    summary:
+      'List the artifacts Jiri made for you and those shared with you, newest first, each with your role, ' +
+      'its conversation link and share state',
     description:
-      'The artifacts Jiri made for you in the account you are in, newest first, one row per artifact however ' +
-      'many versions it has. created_conversation_url opens the Jiri conversation it was made in, ' +
-      'latest_version.conversation_url (conversation_url in text) the one that delivered its latest version, and ' +
+      'The artifacts Jiri made for you and those others shared with you, newest first, one row per artifact ' +
+      'however many versions it has; --source lists only one of the two. role is yours on it: a creator or ' +
+      'manager can have Jiri deliver a new version of it and change its share, a viewer can only open and ' +
+      'download it. ' +
+      'created_conversation_url opens the Jiri conversation it was made in, and ' +
+      'latest_version.conversation_url (conversation_url in text) the one that delivered its latest version; ' +
+      'each is null unless you made the artifact or delivered that version. ' +
       'latest_version.download_url downloads that version for ten minutes; published_artifact ' +
       'says who can open its link (allowed_audience, audience in text) and which version the link shows ' +
       '(published_version), and is null when it was never shared; `artifact share get` gives the link. ' +
@@ -78,13 +87,30 @@ export const ARTIFACT: readonly Command[] = [
         placeholder: '<kw>',
         description: 'Match artifacts whose title contains the keyword, case-insensitive'
       },
+      {
+        name: '--source',
+        type: 'string',
+        choices: choices('listArtifacts', 'source'),
+        placeholder: '<source>',
+        description: 'Only the ones you made (created), or only those shared with you (shared); both when left out'
+      },
       ...PAGINATION_OPTIONS
     ],
     request: (input) =>
-      call('listArtifacts', { query: { q: input.options.name as string | undefined, ...paging(input) } }),
+      call('listArtifacts', {
+        query: {
+          q: input.options.name as string | undefined,
+          source: input.options.source as string | undefined,
+          ...paging(input)
+        }
+      }),
     paginate: LISTING,
     render: artifactsForReading,
-    examples: ['jinshuju artifact list', 'jinshuju artifact list --name 周报 --limit 10']
+    examples: [
+      'jinshuju artifact list',
+      'jinshuju artifact list --name 周报 --limit 10',
+      'jinshuju artifact list --source shared'
+    ]
   },
   {
     path: ['artifact', 'share', 'get'],
