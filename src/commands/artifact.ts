@@ -116,10 +116,11 @@ export const ARTIFACT: readonly Command[] = [
     path: ['artifact', 'share', 'get'],
     summary: 'Show who can open an artifact’s share link, the link, and which version it shows',
     description:
-      'The first get creates the link, open to you only (private); a plan without share links gets 402 ' +
-      '(paid_plan_required) instead. can_use_internal says whether the plan includes internal; account_name ' +
-      'is the account whose members internal lets in; banned, whether the version the link shows was ' +
-      'banned for its content, so the link opens to no one until another version is shared.',
+      'The first get by the artifact’s creator or a manager creates the link, open to its creator and ' +
+      'members only (private); until then a viewer gets 404 (not_shared), and a plan without share links ' +
+      'gets 402 (paid_plan_required) instead. can_use_internal says whether the plan includes internal; ' +
+      'account_name is the account whose members internal lets in; banned, whether the version the link ' +
+      'shows was banned for its content, so the link opens to no one until another version is shared.',
     args: [ARTIFACT_ARG],
     request: (input) =>
       call('getPublishedArtifact', { path: { artifact_id: artifactVersion(input.args.artifact as string) } }),
@@ -132,12 +133,14 @@ export const ARTIFACT: readonly Command[] = [
     path: ['artifact', 'share', 'set'],
     summary: 'Change who can open an artifact’s share link, and which version it shows',
     description:
+      'Only the artifact’s creator and managers can change it; a viewer gets 403 (manager_required). ' +
       'internal and public bind the link to the version <artifact> names: latest_version.id from ' +
       '`artifact list` (version_id in text), a version token or the artifact address, not the artifact id. ' +
       'To share another version of the same artifact, name that one. private takes the artifact id too ' +
       'and keeps the version the link shows. Only an ' +
       'HTML version whose file is still there can be shared, and not a banned one; those are refused ' +
-      'with 422. private: only you; internal: members of your account; public: anyone with the link. ' +
+      'with 422. private: the artifact’s creator and members; internal: those and the members of its ' +
+      'account; public: anyone with the link. ' +
       'Beyond private needs a plan with share links, and internal one with members-only sharing; ' +
       'otherwise 402. Where sharing is not open to the account, beyond private is refused with 403.',
     args: [ARTIFACT_ARG],

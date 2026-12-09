@@ -673,11 +673,15 @@ contains the keyword, case-insensitive; `--limit`, `--next` and `--all` page as
 other listings do.
 
 An HTML version can be shared by a link, and `artifact share set` says who can
-open it: `private` (only you, the default), `internal` (members of your
-account) or `public` (anyone with the link). A plan without share links is
+open it: `private` (the artifact's creator and members, the default),
+`internal` (those and the members of its account) or `public` (anyone with the
+link). Only its creator and managers can change it; a viewer is refused with
+403 (`manager_required`). A plan without share links is
 refused with 402 by `artifact share get` and by sharing beyond `private`;
 `internal` needs a plan with members-only sharing, and `artifact share get`
-says whether the plan has it. The first `get` or `set` creates the link.
+says whether the plan has it. The first `get` or `set` by its creator or a
+manager creates the link; until then a viewer's `artifact share get` is refused
+with 404 (`not_shared`).
 `artifact share get` and `--audience private` take the `id` of an
 `artifact list` row. `--audience internal` and `public`
 bind the link to a version, so `<artifact>` names one: the row's
