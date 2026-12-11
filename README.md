@@ -655,13 +655,17 @@ jinshuju message send --type webhook --channel 6729f1c2a1b2c3d4e5f6071a --body '
 ## Artifacts
 
 An artifact is a file Jiri made for you; any of your conversations can revise
-it. `artifact list` lists the ones Jiri made for you in the account you are in,
-newest first, one row per artifact however many versions it has. Each row
-carries `conversation_url`, the Jiri conversation that delivered its latest
+it. `artifact list` lists the ones Jiri made for you and those others shared
+with you, newest first, one row per artifact however many versions it has;
+`--source created` or `--source shared` lists only one of the two. Each row
+carries `role`, yours on it: a `creator` or `manager` can have Jiri deliver a
+new version and change its share, a `viewer` can only open and download it.
+It carries `conversation_url`, the Jiri conversation that delivered its latest
 version, and `audience`, who its link is open to (empty when it was never
 shared). In `--output json` the first is `latest_version.conversation_url`,
 beside `created_conversation_url` (where the artifact was made) and
-`latest_version.download_url`; the second is
+`latest_version.download_url`; either conversation is null unless you made the
+artifact or delivered that version. The second is
 `published_artifact.allowed_audience`, beside the version the link shows
 (`published_version`). The link itself comes from `artifact share get`.
 `--name` keeps the artifacts whose title
@@ -669,11 +673,15 @@ contains the keyword, case-insensitive; `--limit`, `--next` and `--all` page as
 other listings do.
 
 An HTML version can be shared by a link, and `artifact share set` says who can
-open it: `private` (only you, the default), `internal` (members of your
-account) or `public` (anyone with the link). A plan without share links is
+open it: `private` (the artifact's creator and members, the default),
+`internal` (those and the members of its account) or `public` (anyone with the
+link). Only its creator and managers can change it; a viewer is refused with
+403 (`manager_required`). A plan without share links is
 refused with 402 by `artifact share get` and by sharing beyond `private`;
 `internal` needs a plan with members-only sharing, and `artifact share get`
-says whether the plan has it. The first `get` or `set` creates the link.
+says whether the plan has it. The first `get` or `set` by its creator or a
+manager creates the link; until then a viewer's `artifact share get` is refused
+with 404 (`not_shared`).
 `artifact share get` and `--audience private` take the `id` of an
 `artifact list` row. `--audience internal` and `public`
 bind the link to a version, so `<artifact>` names one: the row's
@@ -690,6 +698,7 @@ token is refused with 400: an artifact belongs to a person.
 
 ```bash
 jinshuju artifact list --name 周报
+jinshuju artifact list --source shared
 jinshuju artifact share get https://next.jinshuju.net/artifacts/Xy7Qm2PaLk9W
 jinshuju artifact share set Xy7Qm2PaLk9W --audience public
 jinshuju artifact share set Pq4nR8sT2vWx --audience internal   # now the link shows this version

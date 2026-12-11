@@ -3406,7 +3406,7 @@ paths:
         Adds members of the caller's account to the form, all with one predefined role, as adding team members on the form's cooperation page does; no invitation is sent.
         OAuth scope: forms
         - Takes the predefined admin role on the form (a custom role does not count; an account token needs none) and, on an Enterprise form, membership of its account.
-        - `user_ids` are ids of active members from GET /billing_account/users. If any of them is deactivated, outside the account, or already a cooperator on the form (also through a folder), nothing is added.
+        - `user_ids` are ids of active members from GET /billing_account/users. If any of them is deactivated, outside the account, or already a cooperator on the form (also through a folder), nothing is added. A role an artifact shares with a user does not count: they get a role of their own, which takes no further seat.
         - A table has only the manager and data_viewer roles.
         - Outside the Enterprise plans, each form has a fixed number of cooperator seats besides its creator; a request needing more seats than are left adds nobody.
       operationId: createFormCooperators
@@ -3532,6 +3532,7 @@ paths:
         - Takes the predefined admin role on the form (a custom role does not count; an account token needs none) and, on an Enterprise form, membership of its account; a cooperator removing themselves to leave the form needs neither, unless a folder the form is in also gives them a role.
         - The form's creator and its only manager cannot be removed.
         - A role that comes from a folder the form is in can only be removed on that folder; when the user also has a role on the form itself, that one is removed and the folder's then applies, as `role` in the response says.
+        - A role an artifact shares with the user goes only when they are removed from the artifact's members; a user with no other role on the form cannot be removed here.
       operationId: deleteFormCooperator
       responses:
         '200':
@@ -3551,9 +3552,9 @@ paths:
                     type:
                     - string
                     - 'null'
-                    description: The role a folder the form is in still gives the user, which now applies; null when they are no longer a cooperator
+                    description: The role a folder the form is in or an artifact shared with the user still gives them, which now applies; null when they are no longer a cooperator
         '400':
-          description: The user is the creator or the only manager, or has a role only through a folder
+          description: The user is the creator or the only manager, or has a role only through a folder or only through an artifact
           content:
             application/json:
               schema:
@@ -7777,7 +7778,7 @@ paths:
       summary: List artifacts
       operationId: listArtifacts
       description: |
-        The artifacts Jiri delivered for the current user in the current account, the most recently delivered first; one entry per artifact, however many versions it has.
+        The artifacts Jiri delivered for the current user, and those other users shared with them, the most recently delivered first; one entry per artifact, however many versions it has.
         OAuth scope: artifacts
         - Paging: `next` is a row offset; pass it back unchanged for the next page. Only one of `next`, `page` and `skip` can be passed. 50 per page by default, `limit` changes it (at most 1000).
         - An artifact belongs to a person: an account access token returns `400`.
@@ -7788,6 +7789,15 @@ paths:
         description: Only artifacts whose title contains this text, case-insensitive
         schema:
           type: string
+      - name: source
+        in: query
+        required: false
+        description: Only the artifacts the current user created, or only those shared with them; left out, both
+        schema:
+          type: string
+          enum:
+          - created
+          - shared
       - $ref: '#/components/parameters/PageLimit'
       - $ref: '#/components/parameters/OffsetNext'
       - $ref: '#/components/parameters/Page'
@@ -7827,7 +7837,7 @@ paths:
       summary: Show how an artifact is shared
       operationId: getPublishedArtifact
       description: |
-        Returns the artifact's share link and who can open it; the first call creates the link, open to its owner only. Only an HTML artifact has a share link; other files can only be downloaded (`download_url` in the list).
+        Returns the artifact's share link and who can open it, to any member of the artifact; the first call of its creator or a manager creates the link, open to the artifact's members only. Only an HTML artifact has a share link; other files can only be downloaded (`download_url` in the list).
         OAuth scope: artifacts
       responses:
         '200':
@@ -7845,7 +7855,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
-          description: The current plan does not include API v1, or has no online links for artifacts (`paid_plan_required`)
+          description: The current plan does not include API v1, or the plan of the account the artifact belongs to has no online links for artifacts (`paid_plan_required`)
           content:
             application/json:
               schema:
@@ -7853,7 +7863,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: The artifact does not exist or is not the current user's in the current account
+          description: The artifact does not exist or the current user is not one of its members, or it has no share yet and the current user only views it (`not_shared`)
           content:
             application/json:
               schema:
@@ -7872,7 +7882,7 @@ paths:
       summary: Change who can open an artifact's share link
       operationId: updatePublishedArtifact
       description: |
-        Sets who can open the share link and which version it shows.
+        Sets who can open the share link and which version it shows; only the artifact's creator and managers can.
         OAuth scope: artifacts
         - `version_id` is required unless `allowed_audience` is `private`; without it the request is refused (`version_required`) and nothing is published
       requestBody:
@@ -7897,19 +7907,19 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
-          description: The current plan does not include API v1, has no online links for artifacts (`paid_plan_required`; only setting `allowed_audience` to `private` goes through), or `internal` needs a plan with members-only sharing (`internal_unavailable`)
+          description: The current plan does not include API v1, the plan of the account the artifact belongs to has no online links for artifacts (`paid_plan_required`; only setting `allowed_audience` to `private` goes through), or `internal` needs a plan with members-only sharing (`internal_unavailable`)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublishedArtifactError'
         '403':
-          description: Sharing beyond `private` is not open to this account, the page shows data from a form the current user does not manage (`data_grant_forbidden`), or the OAuth token lacks its scope
+          description: The current user only views the artifact (`manager_required`), sharing beyond `private` is not open to this account, the page shows data from a form the current user does not manage (`data_grant_forbidden`), or the OAuth token lacks its scope
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublishedArtifactError'
         '404':
-          description: The artifact or `version_id` does not exist, or is not the current user's in the current account
+          description: The artifact or `version_id` does not exist, or the current user is not one of the artifact's members
           content:
             application/json:
               schema:
@@ -19883,6 +19893,7 @@ components:
       required:
       - id
       - title
+      - role
       - versions_count
       - latest_version
       - created_conversation_url
@@ -19894,6 +19905,13 @@ components:
         title:
           type: string
           description: The latest version's file name, under the user's own name for the artifact once they renamed it
+        role:
+          type: string
+          enum:
+          - creator
+          - manager
+          - viewer
+          description: The current user's role on it; a `viewer` can open and download it but not change, delete or share it
         versions_count:
           type: integer
           description: How many versions it has
@@ -19919,7 +19937,7 @@ components:
               description: Its MIME type; only `text/html` has a share link, other types can only be downloaded
             url:
               type: string
-              description: Opens this version in Jinshuju, for its owner only
+              description: Opens this version in Jinshuju, for its creator and members only
             banned:
               type: boolean
               description: The version was banned for its content and cannot be shared
@@ -19928,16 +19946,20 @@ components:
               format: date-time
               description: When this version was delivered; the list is sorted by it
             conversation_url:
-              type: string
-              description: The Jiri conversation this version was delivered in, the last one to change the artifact
+              type:
+              - string
+              - 'null'
+              description: The Jiri conversation this version was delivered in, the last one to change the artifact; null unless the current user delivered it
             download_url:
               type:
               - string
               - 'null'
               description: Downloads this version's file; signed, it expires ten minutes after the list was read. Null when the file is gone
         created_conversation_url:
-          type: string
-          description: The Jiri conversation the artifact was first delivered in
+          type:
+          - string
+          - 'null'
+          description: The Jiri conversation the artifact was first delivered in; null unless the current user created it
         published_artifact:
           type:
           - object
@@ -19980,7 +20002,7 @@ components:
           - private
           - internal
           - public
-          description: "`private` only the owner, `internal` members of the account, `public` anyone with the link"
+          description: "`private` its creator and the artifact's members, `internal` those and the members of the artifact's account, `public` anyone with the link"
         version_id:
           type: string
           description: Id or token of the version to publish, required unless `allowed_audience` is `private`. The artifact id is not taken here, since its latest version can change before the share is made
@@ -20301,6 +20323,8 @@ components:
           type: string
           enum:
           - not_found
+          - not_shared
+          - manager_required
           - data_grant_forbidden
           - share_changed
           - version_not_found
