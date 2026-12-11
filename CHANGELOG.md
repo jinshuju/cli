@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/jinshuju/cli/compare/v0.36.0...v0.37.0) (2026-12-11)
+
+
+### Features
+
+* **artifact:** list the artifacts shared with you, with your role on each ([#147](https://github.com/jinshuju/cli/issues/147)) ([44204fc](https://github.com/jinshuju/cli/commit/44204fcc9ec58dc5786ff3859c7c046c6ca5481a))
+
 ## [0.36.0](https://github.com/jinshuju/cli/compare/v0.35.0...v0.36.0) (2026-12-08)
 
 
