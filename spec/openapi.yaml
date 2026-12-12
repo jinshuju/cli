@@ -165,7 +165,7 @@ paths:
       summary: Create a form
       operationId: createForm
       description: |
-        Creates a form from a list of field definitions and returns the full form structure.
+        Creates a form from a list of field definitions and returns the full form structure. `setting.single_entry_share` is refused with 400: set it with PATCH /forms/{form_token} once the form exists.
 
         OAuth scope: forms
       requestBody:
@@ -2203,6 +2203,7 @@ paths:
                 required:
                 - count
                 - data
+                - shareable_fields
                 properties:
                   count:
                     type: integer
@@ -2210,6 +2211,21 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/OpenResult'
+                  shareable_fields:
+                    type: array
+                    description: Fields readable_field_api_codes takes, built-in ones such as serial number and payment status among them
+                    items:
+                      type: object
+                      required:
+                      - api_code
+                      - label
+                      properties:
+                        api_code:
+                          type: string
+                        label:
+                          type:
+                          - string
+                          - 'null'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -3196,7 +3212,7 @@ paths:
       - Forms
       summary: List the data enhancements
       description: |
-        Returns the company and express lookups of the form. On the fill page a visitor picks a company from the suggestions shown while typing in the trigger field (4 or more characters, with Chinese), abbreviations included, or enters a tracking number, and the read-only output fields are filled and shown at once. An entry submitted, edited, imported or written through this API has its output fields filled afterwards, matching a company by its full company name or tax number only.
+        Returns the company and express lookups of the form, each filling read-only output fields after an entry is submitted.
         OAuth scope: forms
       operationId: listDataEnhancements
       parameters:
@@ -3231,7 +3247,7 @@ paths:
       - Forms
       summary: Create a data enhancement
       description: |
-        Adds a company or express lookup on a text field and creates its read-only output fields right after that field. Lookups spend the form owner's AI points: filling the outputs of an entry costs at most the lookup's `points`, and a company looked up again within 24 hours costs nothing. On the fill page, each company search a visitor runs while typing and each express query costs 1 more point.
+        Adds a company or express lookup on a text field and creates its read-only output fields right after that field. Each entry whose trigger field is filled costs the form owner the lookup's `points` in AI points.
         OAuth scope: forms
         - A field takes one lookup; to change the outputs or the phone field, PATCH the one it has.
       operationId: createDataEnhancement
@@ -3495,7 +3511,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Cooperator'
         '400':
-          description: The role does not exist on a table, or the user is the creator or the only manager
+          description: The role does not exist on a table, or the user is the creator or the only manager, or has a role only through an artifact
           content:
             application/json:
               schema:
@@ -5912,7 +5928,7 @@ paths:
         Creates a table. Same as creating a form, except:
         - field types can only be the column types tables support: `TextArea`, `RadioButton`, `CheckBox`, `BooleanField`, `MobileField`, `NumberField`, `DateTimeField`, `EmailField`, `LinkField`, `AttachmentField`, `FormulaField`, `RelationField`, `SequenceField`, `LookupField`, `RollupField`;
         - attachment columns do not accept limit properties such as count / size limits, and number / formula columns have limited precision; a violation returns 400 listing the offending columns;
-        - choice columns do not get an "Other" choice; `folder_token` must be a table folder; `layout` is not supported.
+        - choice columns do not get an "Other" choice; `folder_token` must be a table folder; `layout` and `setting.single_entry_share` are not supported.
         - with `with_default_entries: true`, 3 blank entries are added after creation (as when creating a table in the product); by default none are added.
         Returns the table structure, including fields and views.
 
@@ -5989,7 +6005,7 @@ paths:
       summary: Edit a table
       operationId: updateTable
       description: |
-        Edits a table incrementally; `PUT` is also accepted. The request body is the same as for editing a form (`kind` is ignored), except that `redirect_rules` is refused; attachment columns in `fields.add` and `fields.update` do not accept limit properties, and types in `fields.add` must be column types tables support.
+        Edits a table incrementally; `PUT` is also accepted. The request body is the same as for editing a form (`kind` is ignored), except that `redirect_rules` and `setting.single_entry_share` are refused; attachment columns in `fields.add` and `fields.update` do not accept limit properties, and types in `fields.add` must be column types tables support.
 
         OAuth scope: forms
       requestBody:
@@ -14389,6 +14405,7 @@ components:
         - `payment_way` `display_only`, `mock` or `none` unbinds the payment accounts and takes no account in the same request; `third_party` needs one. Unbinding every account turns `third_party` into `none`. `mock` is refused while the account has a payment account.
         - Only `display_only` takes a `currency` other than `CNY`; switching away from it sets `CNY`, and a form with entries refuses any currency change. Non-empty `payment_skip_rules` need `payment_way` `mock` or `third_party`. A quickpay form takes payment accounts only: no `display_only`, `mock`, other currency or `payment_skip_rules`.
         - Notification rules are set through `/forms/{form_token}/notification_rules`.
+        - `single_entry_share` is set only while editing a form; creating one refuses it with 400.
         - A `weixin_collect_way` change the settings page does not offer is refused with 400 and the reason, e.g. turning collecting off while WeChat red envelopes are on.
         - A setting the form's scene locks takes only the scene's default or, on an existing form, its saved value; any other value is refused with 400: `enable_captcha` on a `vote` form (default true), `show_close_count_down` on an `exam` or `evaluation` form (default false).
       properties:
@@ -14406,6 +14423,7 @@ components:
           enum:
           - text
           - rich_text
+          description: After submitting, the page shows `success_message_rich_text` when this is `rich_text` and the plan includes "Success page rich text", and `success_message` otherwise; an exam or evaluation form whose `notice_after_filling_mode` is not `none` shows that result instead when the plan includes it. The message not shown keeps its saved text
         entry_submit_mode:
           type: string
           enum:
@@ -14674,6 +14692,8 @@ components:
             $ref: '#/components/schemas/GenCodeRuleInput'
         daily_repeat_close_rule:
           $ref: '#/components/schemas/DailyRepeatCloseRuleInput'
+        single_entry_share:
+          $ref: '#/components/schemas/SingleEntryShareInput'
       additionalProperties: false
     FormWordingInput:
       type: object
@@ -15233,7 +15253,7 @@ components:
           description: Taken only while password_required is true (sent or stored); ASCII letters, digits and common symbols only
         readable_field_api_codes:
           type: array
-          description: Fields whose values visitors see entry by entry
+          description: Fields whose values visitors see entry by entry; any shareable_fields[].api_code from GET /forms/{form_token}/open_results
           items:
             type: string
         report_field_api_codes:
@@ -15384,7 +15404,7 @@ components:
                 - $ref: '#/components/schemas/TableColumnInput'
             remove:
               type: array
-              description: api_codes of the fields to remove; removing the trigger field of a data enhancement removes its output fields too; returns 400 when one does not exist
+              description: api_codes of the fields to remove; returns 400 when one does not exist
               items:
                 type: string
             update:
@@ -15622,6 +15642,11 @@ components:
           - string
           - 'null'
           description: The label as HTML, with its formatting. Ignored on write; write the formatting in label
+        public_display_field_api_codes:
+          type: array
+          items:
+            type: string
+          description: api_code of the display fields a visitor can see on the fill page; not writable, so a write may only repeat the current value
         analytics:
           anyOf:
           - $ref: '#/components/schemas/FieldAnalytics'
@@ -16847,7 +16872,7 @@ components:
           - distribution_poster
           - certificate
           -
-          description: Style of the success page
+          description: Style of the success page. After submitting, the page shows `success_message_rich_text` when this is `rich_text` and the plan includes "Success page rich text", and `success_message` otherwise; an exam or evaluation form whose `notice_after_filling_mode` is not `none` shows that result instead when the plan includes it. The message not shown keeps its saved text
         entry_submit_mode:
           type: string
           enum:
@@ -17255,7 +17280,7 @@ components:
             type: string
     SingleEntryShareInput:
       type: object
-      description: What the page of a shared entry shows; only the keys present are written. Needs `single_entry_sharing` in the plan (402 otherwise), and a table refuses it with 400
+      description: What the page of a shared entry shows; only the keys present are written. Needs `single_entry_sharing` in the plan (402 otherwise), except that `enabled` false sent alone turns sharing off on any plan; a table refuses it with 400
       properties:
         enabled:
           type: boolean
@@ -17386,7 +17411,7 @@ components:
           - rich_text
           - distribution_poster
           - certificate
-          description: distribution_poster requires form distribution to be on, certificate requires certificates to be on
+          description: distribution_poster requires form distribution to be on, certificate requires certificates to be on. After submitting, the page shows `success_message_rich_text` when this is `rich_text` and the plan includes "Success page rich text", and `success_message` otherwise; an exam or evaluation form whose `notice_after_filling_mode` is not `none` shows that result instead when the plan includes it. The message not shown keeps its saved text
         enable_qrcode:
           type: boolean
           description: Show a QR code at the top right of the fill page on a computer, to scan and fill in the form on a phone; a card-layout form shows none
@@ -19894,6 +19919,7 @@ components:
       - id
       - title
       - role
+      - creator
       - versions_count
       - latest_version
       - created_conversation_url
@@ -19912,6 +19938,21 @@ components:
           - manager
           - viewer
           description: The current user's role on it; a `viewer` can open and download it but not change, delete or share it
+        creator:
+          type:
+          - object
+          - 'null'
+          description: Who created it; null when the user no longer exists
+          required:
+          - id
+          - name
+          properties:
+            id:
+              type: string
+              description: User id
+            name:
+              type: string
+              description: Display name; one that is an email or mobile number is masked when the user is of another account
         versions_count:
           type: integer
           description: How many versions it has
@@ -19924,6 +19965,7 @@ components:
           - url
           - banned
           - created_at
+          - delivered_by
           - conversation_url
           - download_url
           properties:
@@ -19945,6 +19987,21 @@ components:
               type: string
               format: date-time
               description: When this version was delivered; the list is sorted by it
+            delivered_by:
+              type:
+              - object
+              - 'null'
+              description: Who delivered this version, the creator or a manager; null when the user no longer exists
+              required:
+              - id
+              - name
+              properties:
+                id:
+                  type: string
+                  description: User id
+                name:
+                  type: string
+                  description: Display name; one that is an email or mobile number is masked when the user is of another account
             conversation_url:
               type:
               - string
@@ -28352,7 +28409,9 @@ components:
           type: string
           description: Field api_code
         field_label:
-          type: string
+          type:
+          - string
+          - 'null'
           description: Field label
         has_data:
           type: boolean
@@ -38880,6 +38939,7 @@ components:
       - display_field_api_codes
       - masked_display_field_api_codes
       - prompts
+      - public_display_field_api_codes
       - api_code_alias
       - raw_label
       - analytics
@@ -38990,6 +39050,10 @@ components:
             type:
             - string
             - 'null'
+        public_display_field_api_codes:
+          type: array
+          items:
+            type: string
         api_code_alias:
           type:
           - string
@@ -45604,7 +45668,7 @@ components:
             - status
             - registered_capital
             - established_on
-            - invoice_address
+            - address
             - bank_name
             - bank_account
     ExpressDataEnhancementCreateInput:
@@ -45655,7 +45719,7 @@ components:
             - status
             - registered_capital
             - established_on
-            - invoice_address
+            - address
             - bank_name
             - bank_account
             - state
@@ -45708,7 +45772,7 @@ components:
                 - status
                 - registered_capital
                 - established_on
-                - invoice_address
+                - address
                 - bank_name
                 - bank_account
                 - state
@@ -45720,4 +45784,4 @@ components:
                 description: The read-only field it fills
         points:
           type: integer
-          description: Most AI points filling the outputs of one entry costs the form owner, by the outputs turned on
+          description: AI points each entry costs the form owner for this lookup

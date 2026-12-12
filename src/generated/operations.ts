@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-08';
+export const SPEC_DATE: string | undefined = '2026-12-12';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -3369,7 +3369,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
             'status',
             'registered_capital',
             'established_on',
-            'invoice_address',
+            'address',
             'bank_name',
             'bank_account'
           ]
@@ -3452,7 +3452,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
             'status',
             'registered_capital',
             'established_on',
-            'invoice_address',
+            'address',
             'bank_name',
             'bank_account',
             'state',
@@ -4879,6 +4879,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       answer_explanation: { type: ['string', 'null'] },
       api_code_alias: { type: ['string', 'null'] },
       raw_label: { type: ['string', 'null'] },
+      public_display_field_api_codes: { type: 'array', items: { type: 'string' } },
       analytics: { anyOf: [{ $ref: 'FieldAnalytics' }, { type: 'null' }] },
       calculable: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
@@ -5598,7 +5599,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       gen_code_label: { type: 'string', minLength: 2, maxLength: 6 },
       gen_code_format: { type: 'string', enum: ['d8', 'd12', 'custom'] },
       gen_code_rules: { type: 'array', items: { $ref: 'GenCodeRuleInput' } },
-      daily_repeat_close_rule: { $ref: 'DailyRepeatCloseRuleInput' }
+      daily_repeat_close_rule: { $ref: 'DailyRepeatCloseRuleInput' },
+      single_entry_share: { $ref: 'SingleEntryShareInput' }
     },
     additionalProperties: false
   },
