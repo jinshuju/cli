@@ -64,8 +64,8 @@ export const DATA_ENHANCEMENT: readonly Command[] = [
       'Entries written through the CLI, the API or an import are filled after they are saved and match a company ' +
       'by its full name or tax number only; an abbreviation fills nothing. ' +
       "Lookups spend the form owner's AI points: filling one entry costs at most the points in the answer, " +
-      'a company looked up again within 24 hours costs nothing, and each company search or express query ' +
-      'a visitor runs on the fill page costs 1 more point. ' +
+      'a company looked up again within 24 hours costs nothing, and on the fill page each company search ' +
+      'a visitor runs while typing costs 2 more points and each express query 1 more point. ' +
       'An express lookup needs the sender or recipient phone field for SF and ZTO. ' +
       'Creating a lookup does not itself fill existing entries.',
     options: [

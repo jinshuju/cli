@@ -3231,7 +3231,7 @@ paths:
       - Forms
       summary: Create a data enhancement
       description: |
-        Adds a company or express lookup on a text field and creates its read-only output fields right after that field. Lookups spend the form owner's AI points: filling the outputs of an entry costs at most the lookup's `points`, and a company looked up again within 24 hours costs nothing. On the fill page, each company search a visitor runs while typing and each express query costs 1 more point.
+        Adds a company or express lookup on a text field and creates its read-only output fields right after that field. On the fill page a visitor picks a company from the suggestions shown while typing in the trigger field (4 or more characters, with Chinese), abbreviations included, or enters a tracking number, and the outputs are shown while filling in and written after the entry is saved. An entry edited, imported or written through this API has its outputs written afterwards too, matching a company by its full company name or tax number only. Lookups spend the form owner's AI points: filling the outputs of an entry costs at most the lookup's `points`, and a company looked up again within 24 hours costs nothing. On the fill page, each company search a visitor runs while typing costs 2 more points and each express query 1 more point.
         OAuth scope: forms
         - A field takes one lookup; to change the outputs or the phone field, PATCH the one it has.
       operationId: createDataEnhancement
