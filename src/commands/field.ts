@@ -429,6 +429,12 @@ export const FIELD: readonly Command[] = [
   },
   {
     path: ['field', 'add'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'updateTable', at: 'fields.add[]' } },
+        { target: { operation: 'updateForm', at: 'fields.add[]' } }
+      ]
+    },
     summary: 'Add fields to a form or table',
     description: `One field object, or a list of them. Do not pass api_code: the backend generates it. ${WRITE_ANSWER}`,
     options: [...CONTAINER_OPTIONS, JSON_OPTION],
@@ -443,6 +449,12 @@ export const FIELD: readonly Command[] = [
   },
   {
     path: ['field', 'update'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'updateTable', at: 'fields.update[]' } },
+        { target: { operation: 'updateForm', at: 'fields.update[]' } }
+      ]
+    },
     summary: 'Update one field',
     description:
       'The patch is merged onto the field; the api_code comes from the argument, not the payload. ' +
@@ -489,6 +501,12 @@ export const FIELD: readonly Command[] = [
   },
   {
     path: ['field', 'update-choices'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'updateTable', at: 'fields.update_choices[]' } },
+        { target: { operation: 'updateForm', at: 'fields.update_choices[]' } }
+      ]
+    },
     summary: "Change a field's choices",
     description: `The payload is the choice operations the field takes, e.g. {add, update, remove}. ${WRITE_ANSWER}`,
     args: [{ name: 'api-code', required: true, description: 'Field api_code' }],
@@ -505,6 +523,12 @@ export const FIELD: readonly Command[] = [
   },
   {
     path: ['field', 'check'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'checkTableFieldData', param: 'checks', at: '[]' } },
+        { target: { operation: 'checkFormFieldData', param: 'checks', at: '[]' } }
+      ]
+    },
     summary: 'Ask whether fields or choices already hold data',
     description:
       'The question to ask before removing one: removing a field or choice that still holds ' +
@@ -523,6 +547,12 @@ export const FIELD: readonly Command[] = [
   },
   {
     path: ['field', 'preview-convert'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'previewTableFieldTypeChange', param: 'checks', at: '[]' } },
+        { target: { operation: 'previewFormFieldTypeChange', param: 'checks', at: '[]' } }
+      ]
+    },
     summary: "Preview what changing a field's type would do to its data",
     description:
       'The conversion happens in place, so the only thing at stake is the data: this reports how ' +

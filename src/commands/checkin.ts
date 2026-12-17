@@ -53,6 +53,7 @@ export const CHECKIN: readonly Command[] = [
   },
   {
     path: ['checkin', 'create'],
+    body: { cases: [{ target: { operation: 'createCheckinCampaign' } }] },
     summary: 'Turn on check-in for a form',
     description:
       'Registrants check in with the field given by --check-in-field, the first mobile field when left out. ' +
@@ -97,6 +98,7 @@ export const CHECKIN: readonly Command[] = [
   },
   {
     path: ['checkin', 'edit'],
+    body: { cases: [{ target: { operation: 'updateCheckinCampaign' } }] },
     summary: 'Edit a check-in campaign, or pause and resume it',
     description:
       'Only what is named changes. date_settings in --json replaces the times as a whole; an empty list lifts the limit.',

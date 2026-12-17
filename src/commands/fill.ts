@@ -58,6 +58,7 @@ export const FILL: readonly Command[] = [
   },
   {
     path: ['fill', 'submit'],
+    body: { cases: [{ target: { operation: 'createFillFormEntry', at: 'entry' } }] },
     summary: 'Submit an entry through a fill page',
     description:
       'Submits as you, the way the page’s submit button does: only the fields the page shows are taken, the ' +

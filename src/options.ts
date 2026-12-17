@@ -50,12 +50,20 @@ export const GLOBAL_OPTIONS: readonly OptionSpec[] = [
 ];
 
 /**
- * What the local commands — auth and config, the ones that never reach the API —
- * accept on top of the global options. They live here so the command table can
- * describe them: help is rendered from that table, and a flag nobody can find
- * in it is a flag nobody knows about.
+ * Options parsed on every command line but not listed under every command:
+ * what the local commands — auth and config, the ones that never reach the
+ * API — accept on top of the global options, and `--offline`, which only
+ * `--help <key>` reads. They live here so the command table can describe
+ * them: help is rendered from that table, and a flag nobody can find in it is
+ * a flag nobody knows about. A command that has no use for one refuses it,
+ * rather than taking it and doing nothing.
  */
 export const LOCAL_OPTIONS: readonly OptionSpec[] = [
+  {
+    name: '--offline',
+    type: 'boolean',
+    description: 'With --help <key>: answer from the openapi.yaml this CLI shipped with, without asking the API'
+  },
   { name: '--access-token', type: 'string', placeholder: '<token>', description: 'Log in with an access token' },
   { name: '--host', type: 'string', placeholder: '<url>', description: 'API host' },
   { name: '--auth-host', type: 'string', placeholder: '<url>', description: 'OAuth host' },

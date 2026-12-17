@@ -26,17 +26,22 @@ type RawArgs = { words: string[]; flags: Record<string, unknown> };
  * time one appears the command has been named already.
  */
 export function leadingWords(argv: readonly string[]): string[] {
+  return leadingWordIndexes(argv).map((index) => argv[index] as string);
+}
+
+/** Where in argv each of `leadingWords` sits, for help that has to know what came after what. */
+export function leadingWordIndexes(argv: readonly string[]): number[] {
   const known = new Map<string, OptionSpec>();
   for (const spec of [...GLOBAL_OPTIONS, ...LOCAL_OPTIONS]) {
     known.set(spec.name, spec);
     if (spec.short) known.set(spec.short, spec);
   }
 
-  const words: string[] = [];
+  const indexes: number[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index] as string;
     if (!token.startsWith('-') || token === '-') {
-      words.push(token);
+      indexes.push(index);
       continue;
     }
     const equals = token.indexOf('=');
@@ -44,7 +49,7 @@ export function leadingWords(argv: readonly string[]): string[] {
     if (!spec) break;
     if (equals === -1 && spec.type !== 'boolean') index += 1;
   }
-  return words;
+  return indexes;
 }
 
 /**

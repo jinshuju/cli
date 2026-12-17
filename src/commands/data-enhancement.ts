@@ -53,6 +53,7 @@ export const DATA_ENHANCEMENT: readonly Command[] = [
   },
   {
     path: ['data-enhancement', 'create'],
+    body: { cases: [{ target: { operation: 'createDataEnhancement' } }] },
     summary: 'Automatically fill company information or express tracking into read-only fields',
     description:
       'Read `jinshuju field list --form <token>` first and choose an existing single-line or multi-line text field as the trigger. ' +
@@ -109,6 +110,7 @@ export const DATA_ENHANCEMENT: readonly Command[] = [
   },
   {
     path: ['data-enhancement', 'edit'],
+    body: { cases: [{ target: { operation: 'updateDataEnhancement' } }] },
     summary: 'Change the outputs or phone field of a lookup',
     description:
       'List first. outputs replaces the whole selection, not just additions: include every output you want to keep. ' +

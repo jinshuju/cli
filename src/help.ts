@@ -1,6 +1,7 @@
 import { COMMANDS, RESOURCES, findCommand, type Command } from './commands/index.js';
 import { EXIT_CODES } from './errors.js';
 import { GLOBAL_OPTIONS, optionKey, type OptionSpec } from './options.js';
+import { payloadKeys } from './spec.js';
 import { PLAIN, type Style } from './style.js';
 import { VERSION } from './version.js';
 
@@ -99,13 +100,39 @@ export function commandHelp(command: Command, style: Style = PLAIN): string {
   if (own.length > 0) parts.push('', style.heading('Flags:'), ...own.map(describe));
   parts.push('', style.heading('Global Options:'), ...GLOBAL_OPTIONS.map(describe));
 
-  if (command.payload?.length) parts.push('', style.heading('Payload:'), ...command.payload.map((line) => `  ${line}`));
+  const payload = payloadLines(command);
+  if (payload.length > 0)
+    parts.push('', style.heading('Payload:'), ...payload.map((line) => (line ? `  ${line}` : '')));
 
   if (command.examples?.length) {
     parts.push('', style.heading('Examples:'), ...command.examples.map((example) => `  ${example}`));
   }
 
   return `${parts.join('\n')}\n`;
+}
+
+/**
+ * The payload section: the top-level keys, read off the generated table so no
+ * list here falls behind the API, then the command's own example, then how to
+ * ask about one key. What each key means is goldendata's to say, and
+ * `--help <key>` reads it from the openapi.yaml the API serves.
+ */
+function payloadLines(command: Command): string[] {
+  const body = command.body;
+  if (!body) return [...(command.payload ?? [])];
+  const target = body.cases[body.cases.length - 1]?.target;
+  const { keys, open } = target ? payloadKeys(target) : { keys: [], open: false };
+  const all = [...keys, ...Object.keys(body.keys ?? {})];
+  const label = `jinshuju ${command.path.join(' ')}`;
+  const lines: string[] = [];
+  if (all.length > 0) lines.push(`Keys: ${all.join(', ')}${open ? ', and any field api_code' : ''}`);
+  else if (open) lines.push('Keys: field api_codes, as `jinshuju form get <form>` lists them');
+  if (command.payload?.length) lines.push(...(lines.length > 0 ? [''] : []), ...command.payload);
+  lines.push(
+    ...(lines.length > 0 ? [''] : []),
+    `\`${label} --help <key>\` describes one key, from the API's openapi.yaml; \`--help .\` the payload as a whole.`
+  );
+  return lines;
 }
 
 /**
@@ -122,7 +149,8 @@ function distanceTo(command: Command, words: readonly string[]): number {
   return edits - 100 * shared;
 }
 
-function editDistance(a: string, b: string): number {
+/** Levenshtein distance: how many single-letter edits turn one word into the other. */
+export function editDistance(a: string, b: string): number {
   let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
   for (let i = 1; i <= a.length; i += 1) {
     const current = [i];

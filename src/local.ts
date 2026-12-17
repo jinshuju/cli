@@ -52,6 +52,7 @@ type LocalOptions = {
 
 export function localOptions(flags: Record<string, unknown>, stdin: () => string): LocalOptions {
   const bound = bindOptions([...GLOBAL_OPTIONS, ...LOCAL_OPTIONS], flags, 'this command', stdin);
+  if (bound.offline) throw new UsageError('--offline only goes with --help <key>, which it keeps from asking the API');
   return {
     output: (bound.output as OutputFormat) ?? 'text',
     configPath: (bound.config as string) ?? defaultConfigPath,
