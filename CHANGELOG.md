@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.38.0](https://github.com/jinshuju/cli/compare/v0.37.0...v0.38.0) (2026-12-18)
+
+
+### Features
+
+* follow openapi.yaml changes to listFormConditionTriggerableFields, listTableConditionTriggerableFields, listFormConditionTriggerableFields fields_context and 4 more ([#146](https://github.com/jinshuju/cli/issues/146)) ([1fde8af](https://github.com/jinshuju/cli/commit/1fde8af8c55ba6ec570a68fdb0af42f2ad2c3997))
+* **form:** open, list and close a form's cooperator invite links ([#151](https://github.com/jinshuju/cli/issues/151)) ([a95daaa](https://github.com/jinshuju/cli/commit/a95daaa973532ce2dcc522f155c92e5fb08337e7))
+* **form:** read and turn on your own reminders of a form's new entries ([#154](https://github.com/jinshuju/cli/issues/154)) ([280c924](https://github.com/jinshuju/cli/commit/280c92452b3da58e00691f60c8dde104ed482b26))
+
 ## [0.37.0](https://github.com/jinshuju/cli/compare/v0.36.0...v0.37.0) (2026-12-11)
 
 
