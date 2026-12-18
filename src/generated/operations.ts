@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-08';
+export const SPEC_DATE: string | undefined = '2026-12-18';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -1556,7 +1556,7 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms/{form_token}/condition_triggerable_fields',
     parameters: [
       { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
-      { name: 'fields_context', in: 'query', schema: { type: 'string', enum: ['routine'] } }
+      { name: 'fields_context', in: 'query', schema: { type: 'string', enum: ['routine', 'form_association'] } }
     ]
   },
   listFormCooperatorLinks: {
@@ -1895,7 +1895,7 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/tables/{table_token}/condition_triggerable_fields',
     parameters: [
       { name: 'table_token', in: 'path', required: true, schema: { type: 'string' } },
-      { name: 'fields_context', in: 'query', schema: { type: 'string', enum: ['routine'] } }
+      { name: 'fields_context', in: 'query', schema: { type: 'string', enum: ['routine', 'form_association'] } }
     ]
   },
   listTableEntries: {
@@ -4879,6 +4879,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       answer_explanation: { type: ['string', 'null'] },
       api_code_alias: { type: ['string', 'null'] },
       raw_label: { type: ['string', 'null'] },
+      public_display_field_api_codes: { type: 'array', items: { type: 'string' } },
       analytics: { anyOf: [{ $ref: 'FieldAnalytics' }, { type: 'null' }] },
       calculable: { type: 'boolean' },
       choices_layout: { type: ['string', 'null'] },
@@ -5598,7 +5599,8 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       gen_code_label: { type: 'string', minLength: 2, maxLength: 6 },
       gen_code_format: { type: 'string', enum: ['d8', 'd12', 'custom'] },
       gen_code_rules: { type: 'array', items: { $ref: 'GenCodeRuleInput' } },
-      daily_repeat_close_rule: { $ref: 'DailyRepeatCloseRuleInput' }
+      daily_repeat_close_rule: { $ref: 'DailyRepeatCloseRuleInput' },
+      single_entry_share: { $ref: 'SingleEntryShareInput' }
     },
     additionalProperties: false
   },
