@@ -45,7 +45,13 @@ export const RESOURCES: readonly Resource[] = [
   { name: 'account', summary: 'Account, members, invoices and what the account paid' },
   { name: 'folder', summary: 'Manage folders' },
   { name: 'form', summary: 'Manage forms' },
-  { name: 'table', summary: 'Manage tables' },
+  {
+    name: 'table',
+    summary: 'Manage tables',
+    note:
+      'A table’s cooperators and invite links are `form cooperator …` and `form cooperator link …`, given ' +
+      'the table’s token; a table has only the manager and data_viewer roles.'
+  },
   { name: 'field', summary: 'Manage fields' },
   {
     name: 'data-enhancement',
