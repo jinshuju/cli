@@ -165,7 +165,7 @@ paths:
       summary: Create a form
       operationId: createForm
       description: |
-        Creates a form from a list of field definitions and returns the full form structure.
+        Creates a form from a list of field definitions and returns the full form structure. `setting.single_entry_share` is refused with 400: set it with PATCH /forms/{form_token} once the form exists.
 
         OAuth scope: forms
       requestBody:
@@ -287,7 +287,7 @@ paths:
         Edits a form partially; also accepts `PUT`. The request body must contain at least one of `name` / `description` / `fields` / `setting` / `field_rules` / `redirect_rules` / `layout`, otherwise returns 400.
         - `fields` is changed incrementally through four kinds of operation, `add` / `remove` / `update` / `update_choices`; fields, choices and api_codes not mentioned are all kept;
           `update[].type` changes a field's type in place, and a change that clears entry data must carry `confirm_data_loss: true`;
-          exam questions and customized fields (Department / Grade) cannot change type in place — remove the field and add a new one instead.
+          exam questions and customized fields (Department / Grade) cannot change type in place — remove the field and add a new one instead; the output fields of a data enhancement cannot change type either — untick their outputs through `/forms/{form_token}/data_enhancements/{id}` instead.
         - `field_rules` does `add` / `remove` / `update` on rules located by the `index` that `GET /forms/{form_token}/field_rules` returns, every index in one request referring to the list before it; once a rule is removed, or broken by a field or choice edit, the later indexes shift down, so read the list again before the next update or removal. `redirect_rules` does the same with `GET /forms/{form_token}/redirect_rules`, and adding or changing one needs a plan with the `field_redirect_rules` feature.
         - `setting`, as on create, accepts only whitelisted keys.
         Returns the full updated form structure.
@@ -466,7 +466,7 @@ paths:
         Use before changing a field's type (the field's `type` in PATCH /forms/{form_token}): changes no data, and counts, from the field's current entries, how many would be kept and how many cleared after the conversion; matches the preview the web editor shows before converting.
         - Put every conversion of one edit in the `checks` of a single call.
         - `supported: false`, or `choice_limit_exceeded: true` when multi-line text becomes a choice field, means the edit itself would be refused.
-        - An exam question or customized field (Department / Grade) comes back as `unavailable`: its type cannot change in place, remove the field and add a new one instead.
+        - An exam question or customized field (Department / Grade) comes back as `unavailable`: its type cannot change in place, remove the field and add a new one instead. So does an output field of a data enhancement: untick its output through `/forms/{form_token}/data_enhancements/{id}` instead.
 
         OAuth scope: forms
       operationId: previewFormFieldTypeChange
@@ -502,6 +502,7 @@ paths:
         - A condition is `{ "trigger": <trigger>, "operator": <operator>, "value": <an example> }`, with `"scope_attr"` added when the field's is not null; leave `value` out when the example is `null`.
         - Use only the fields and operators listed here.
         - For a routine's `event.scope_conditions`, ask with `fields_context=routine`: a routine filters only on its source's own fields, and formula and linked fields are left out.
+        - For a FormAssociation's `scope_conditions`, ask with `fields_context=form_association`: a table's columns listing the entries of a form, and the lookups and rollups reading through them, are left out.
         - A cooperator gets only the fields their role can read.
 
         OAuth scope: forms
@@ -511,11 +512,12 @@ paths:
       - name: fields_context
         in: query
         required: false
-        description: Where the conditions are for. `routine` lists only the fields a routine's data trigger (`event.scope_conditions`) can filter on; left out, every field a condition can name.
+        description: Where the conditions are for. `routine` lists only the fields a routine's data trigger (`event.scope_conditions`) can filter on; `form_association` only those a FormAssociation's `scope_conditions` can name; left out, every field a condition can name.
         schema:
           type: string
           enum:
           - routine
+          - form_association
       responses:
         '200':
           description: The fields a condition can name
@@ -591,6 +593,7 @@ paths:
         - The form's field display rules and field validation still apply; a validation failure returns 400, and `error_description` is `{ "<api_code>": ["error"] }` serialized as a JSON string. A value for a field a rule hides, or for an address part the field does not let change, is not saved and comes back in `ignored_fields`.
         - Mobile fields skip SMS verification; signature fields and calculated fields cannot be written.
         - Returns 403 when the form's entry count has reached the plan limit.
+        - On a plan without color marks, setting `color_mark` returns 402.
         - Attachment fields accept several forms of input; see `EntryInput`.
 
         OAuth scope: write_entries
@@ -692,7 +695,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntryAggregateResponse'
         '400':
-          description: 'Invalid parameters, including: a field that does not exist or that the caller cannot read, or a function or grouping that does not apply to the field (the message lists the ones that do)'
+          description: 'Invalid parameters, including: a field that does not exist or that the caller cannot read, or a function or grouping that does not apply to the field (the message lists the ones that do). Also returned when the statistics service fails to compute the result'
           content:
             application/json:
               schema:
@@ -736,7 +739,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntrySummaryResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid parameters, or the statistics service failed to compute the summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -811,7 +818,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntryAggregateResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: 'Invalid parameters, including: a field that does not exist or that the caller cannot read, or a function or grouping that does not apply to the field (the message lists the ones that do). Also returned when the statistics service fails to compute the result'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -849,7 +860,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntrySummaryResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid parameters, or the statistics service failed to compute the summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -870,6 +885,7 @@ paths:
       operationId: createEntriesBatch
       description: |
         Submits up to 200 entries at a time. Each entry is validated on its own; valid ones are written in bulk, invalid ones are recorded in `errors` (`index` is the position in the request array).
+        Setting `color_mark` on a plan without color marks refuses the whole batch with 402.
         Returns 201 when at least one succeeds and 422 when all fail; returns 400 when `entries` is empty or has over 200 entries.
         Before writing, the entry count limit is checked against the number of entries submitted; over the limit returns 403. A batch write does not trigger the callbacks of a single create, but creates one "import" activity record and backfills calculated fields.
 
@@ -927,6 +943,7 @@ paths:
       description: |
         Partially updates entries in batch by serial number, up to 200 rows at a time. Each row requires `serial_number`; `entry` holds the fields to change (fields not mentioned stay unchanged).
         Each row is validated on its own; failed rows are recorded in `failed_rows` (`reason` is `invalid_serial_number` / `invalid_attributes`, etc.).
+        Setting or changing `color_mark` on a plan without color marks refuses the whole batch with 402; writing back an entry's current mark or clearing it does not.
         Returns 200 when at least one row succeeds and 422 when all fail; returns 400 when `entries` is empty or has over 200 rows.
         Batch update does not handle the attachment lifecycle, so it **cannot write attachment fields** (including attachment columns inside table fields); update those one entry at a time.
 
@@ -1087,6 +1104,7 @@ paths:
       operationId: replaceEntry
       description: |
         **Full replace**: writable fields absent from the request body are cleared, and only the values submitted in this request are kept. For a partial update use `PATCH`.
+        On a plan without color marks, setting `color_mark` to a color the entry does not already hold returns 402; keeping or clearing it still works.
         Returns 400 when validation fails, with `error_description` being the JSON string of the field errors.
 
         OAuth scope: write_entries
@@ -1122,6 +1140,7 @@ paths:
       operationId: updateEntry
       description: |
         **Partial update**: only the fields present in the request body change; the rest keep their values. An attachment field is replaced as a whole set: to keep existing files, send back the URLs or attachment ids you read along with the new ones.
+        On a plan without color marks, setting `color_mark` to a color the entry does not already hold returns 402; keeping or clearing it still works.
         Returns 400 when validation fails, with `error_description` being the JSON string of the field errors.
 
         OAuth scope: write_entries
@@ -2203,6 +2222,7 @@ paths:
                 required:
                 - count
                 - data
+                - shareable_fields
                 properties:
                   count:
                     type: integer
@@ -2210,6 +2230,21 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/OpenResult'
+                  shareable_fields:
+                    type: array
+                    description: Fields readable_field_api_codes takes, built-in ones such as serial number and payment status among them
+                    items:
+                      type: object
+                      required:
+                      - api_code
+                      - label
+                      properties:
+                        api_code:
+                          type: string
+                        label:
+                          type:
+                          - string
+                          - 'null'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -3196,7 +3231,7 @@ paths:
       - Forms
       summary: List the data enhancements
       description: |
-        Returns the company and express lookups of the form. On the fill page a visitor picks a company from the suggestions shown while typing in the trigger field (4 or more characters, with Chinese), abbreviations included, or enters a tracking number, and the read-only output fields are filled and shown at once. An entry submitted, edited, imported or written through this API has its output fields filled afterwards, matching a company by its full company name or tax number only.
+        Returns the company and express lookups of the form.
         OAuth scope: forms
       operationId: listDataEnhancements
       parameters:
@@ -3495,7 +3530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Cooperator'
         '400':
-          description: The role does not exist on a table, or the user is the creator or the only manager
+          description: The role does not exist on a table, or the user is the creator or the only manager, or has a role only through an artifact
           content:
             application/json:
               schema:
@@ -5912,7 +5947,7 @@ paths:
         Creates a table. Same as creating a form, except:
         - field types can only be the column types tables support: `TextArea`, `RadioButton`, `CheckBox`, `BooleanField`, `MobileField`, `NumberField`, `DateTimeField`, `EmailField`, `LinkField`, `AttachmentField`, `FormulaField`, `RelationField`, `SequenceField`, `LookupField`, `RollupField`;
         - attachment columns do not accept limit properties such as count / size limits, and number / formula columns have limited precision; a violation returns 400 listing the offending columns;
-        - choice columns do not get an "Other" choice; `folder_token` must be a table folder; `layout` is not supported.
+        - choice columns do not get an "Other" choice; `folder_token` must be a table folder; `layout` and `setting.single_entry_share` are not supported.
         - with `with_default_entries: true`, 3 blank entries are added after creation (as when creating a table in the product); by default none are added.
         Returns the table structure, including fields and views.
 
@@ -5989,7 +6024,7 @@ paths:
       summary: Edit a table
       operationId: updateTable
       description: |
-        Edits a table incrementally; `PUT` is also accepted. The request body is the same as for editing a form (`kind` is ignored), except that `redirect_rules` is refused; attachment columns in `fields.add` and `fields.update` do not accept limit properties, and types in `fields.add` must be column types tables support.
+        Edits a table incrementally; `PUT` is also accepted. The request body is the same as for editing a form (`kind` is ignored), except that `redirect_rules` and `setting.single_entry_share` are refused; attachment columns in `fields.add` and `fields.update` do not accept limit properties, and types in `fields.add` must be column types tables support.
 
         OAuth scope: forms
       requestBody:
@@ -6270,11 +6305,12 @@ paths:
       - name: fields_context
         in: query
         required: false
-        description: Where the conditions are for. `routine` lists only the fields a routine's data trigger (`event.scope_conditions`) can filter on; left out, every field a condition can name.
+        description: Where the conditions are for. `routine` lists only the fields a routine's data trigger (`event.scope_conditions`) can filter on; `form_association` only those a FormAssociation's `scope_conditions` can name; left out, every field a condition can name.
         schema:
           type: string
           enum:
           - routine
+          - form_association
       responses:
         '200':
           description: The columns a condition can name
@@ -6435,7 +6471,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntryAggregateResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: 'Invalid parameters, including: a field that does not exist or that the caller cannot read, or a function or grouping that does not apply to the field (the message lists the ones that do). Also returned when the statistics service fails to compute the result'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -6471,7 +6511,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntrySummaryResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid parameters, or the statistics service failed to compute the summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -6544,7 +6588,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntryAggregateResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: 'Invalid parameters, including: a field that does not exist or that the caller cannot read, or a function or grouping that does not apply to the field (the message lists the ones that do). Also returned when the statistics service fails to compute the result'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -6581,7 +6629,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EntrySummaryResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid parameters, or the statistics service failed to compute the summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -7456,7 +7508,7 @@ paths:
       tags:
       - OpenSearch
       summary: Create a public query
-      description: 'Creates a public query on the form given by form_token, with the current caller as its creator. The caller must be able to manage the form: no access returns 404, read but not manage returns 403; a plan without the public query feature returns 402. Fields referenced in search_field_rules must be searchable fields of the form, and those in display_field_rules must be displayable fields; otherwise returns 400 listing the available api_code values. search_field_rules / display_field_rules, when passed, cannot be empty arrays; scope_conditions requires a plan that supports limiting the range of searchable entries. A preview image is generated asynchronously after saving. OAuth scope: forms'
+      description: 'Creates a public query on the form given by form_token, with the current caller as its creator. The caller must be able to manage the form: no access returns 404, read but not manage returns 403; a plan without the public query feature returns 402. Fields referenced in search_field_rules must be searchable fields of the form, and those in display_field_rules must be displayable fields; otherwise returns 400 listing the available api_code values. search_field_rules / display_field_rules, when passed, cannot be empty arrays; scope_conditions requires a plan that supports limiting the range of searchable entries, and an editable display field a plan with `修改查询数据`. A preview image is generated asynchronously after saving. OAuth scope: forms'
       operationId: createOpensearchQuery
       requestBody:
         required: true
@@ -7524,7 +7576,7 @@ paths:
       tags:
       - OpenSearch
       summary: Update a public query
-      description: 'Updates a public query the caller created; PUT is also accepted. Only the keys present in the request are updated. Returns 400 when the query''s form has been deleted. Field rules are validated as on create: referencing a field that cannot be searched / displayed, an empty rule array, an empty name and the like all return 400. An update does not check form manage permission or whether the plan includes public queries. OAuth scope: forms'
+      description: 'Updates a public query the caller created; PUT is also accepted. Only the keys present in the request are updated. Returns 400 when the query''s form has been deleted. Field rules are validated as on create: referencing a field that cannot be searched / displayed, an empty rule array, an empty name and the like all return 400. An update does not check form manage permission or whether the plan includes public queries, but making a display field editable that was not takes `修改查询数据` in the plan. OAuth scope: forms'
       operationId: updateOpensearchQuery
       requestBody:
         required: true
@@ -11132,7 +11184,7 @@ components:
       name: filters
       in: query
       required: false
-      description: Filters, a JSON string holding an array of ScopeCondition objects (`JSON.stringify` the array; do not pass the array itself); conditions are combined with AND unless `group_index` groups them. Besides field api_codes, `creator_id` and `serial_number` can be filtered on.
+      description: Filters, a JSON string holding an array of ScopeCondition objects (`JSON.stringify` the array; do not pass the array itself); conditions are combined with AND unless `group_index` groups them. Besides field api_codes, `creator_id` and `serial_number` can be filtered on. Two or more conditions, not counting `serial_number` any_in / none_in row picks, take a plan with `multi_data_filter` (402 otherwise), counting a view's own conditions once any are passed here; `/my` reads are exempt.
       content:
         application/json:
           schema:
@@ -11648,7 +11700,7 @@ components:
             - $ref: '#/components/schemas/PaidFeatureRequired'
             - $ref: '#/components/schemas/PluginRequired'
     EntryCreatePaymentRequired:
-      description: The paid_feature_required shape when the plan does not include API v1 or the form uses paid features the account no longer has, or the account has used up its audio quota
+      description: The paid_feature_required shape when the plan does not include API v1, or does not include color marks and the request sets `color_mark`, or the form uses paid features the account no longer has, or the account has used up its audio quota
       content:
         application/json:
           schema:
@@ -12749,7 +12801,7 @@ components:
           type:
           - string
           - 'null'
-          description: 'Form association: token of the associated form'
+          description: 'Form association: token of the associated form or table'
         associated_field_api_code:
           type: string
           description: 'Form association: given only when there is a single association key'
@@ -13255,7 +13307,7 @@ components:
         | Ranking | Ordered array `["choice api_code or label", ...]`, or `[{"rank", "choice"}]` as read back |
         | Form association | token / id of the associated entry, or a display value matched by the association key (an array for multiple association keys); a value naming no entry is refused |
         | Reservation | `[{"api_code": "item", "scheduled_at": "2021-04-26", "end_at"?: "...", "number": 1}]` |
-        | Color mark | `"color_mark": "color_1"`: a color's api_code or its zh-CN name: `color_1` (`浅黄色`), `color_2` (`浅绿色`), `color_3` (`浅粉色`), `color_4` (`浅米色`), `color_5` (`浅紫色`), `color_6` (`深黄色`), `color_7` (`深绿色`), `color_8` (`深粉色`), `color_9` (`深米色`), `color_10` (`深紫色`); `null` or `""` leaves the entry without a mark; any other value is refused (400, or that row's error in a batch) |
+        | Color mark | `"color_mark": "color_1"`: a color's api_code or its zh-CN name: `color_1` (`浅黄色`), `color_2` (`浅绿色`), `color_3` (`浅粉色`), `color_4` (`浅米色`), `color_5` (`浅紫色`), `color_6` (`深黄色`), `color_7` (`深绿色`), `color_8` (`深粉色`), `color_9` (`深米色`), `color_10` (`深紫色`); `null` or `""` leaves the entry without a mark; any other value is refused (400, or that row's error in a batch); on a plan without `color_mark`, setting or changing a mark is refused with 402 (the whole request in a batch), while keeping the entry's current mark or clearing it still works |
         | Mobile number taking international numbers | A mainland China number alone; a number of another country or region also needs `"<api_code>_intl_mobile_no_country_id"` (such as `"US"`) and `"<api_code>_intl_mobile_no_country_code"` (such as `"1"`) |
       additionalProperties: true
       examples:
@@ -13736,16 +13788,16 @@ components:
           type:
           - string
           - 'null'
-          description: Text shown under the choice (its description); give this or description_url, not both. Only RadioButton, CheckBox, ImageRadioButton and ImageCheckBox take it; table and matrix columns do not
+          description: Text shown under the choice (its description); give this or description_url, not both. Only RadioButton, CheckBox, ImageRadioButton, ImageCheckBox and the question types built on them take it; table and matrix columns do not
         description_url:
           type:
           - string
           - 'null'
           format: uri
-          description: An http or https link the choice description opens instead of a text; give this or description_text, not both. Only RadioButton, CheckBox, ImageRadioButton and ImageCheckBox take it; table and matrix columns do not
+          description: An http or https link the choice description opens instead of a text; give this or description_text, not both. Only RadioButton, CheckBox, ImageRadioButton, ImageCheckBox and the question types built on them take it; table and matrix columns do not
         is_other:
           type: boolean
-          description: 'Make this the "Other" choice (choosing it shows a text box); its text is kept as written. A choice whose text is exactly `其他` or `其它` needs no flag, and stays an ordinary choice with is_other: false. Only for RadioButton / CheckBox / DropDown'
+          description: 'Make this the "Other" choice (choosing it shows a text box); its text is kept as written. A choice whose text is exactly `其他` or `其它` needs no flag, and stays an ordinary choice with is_other: false. Only for RadioButton / CheckBox / DropDown and the question types built on them'
         allow_extended_text:
           type: boolean
           description: Show a text box when the choice is picked; taken only by a choice of a RadioButton / CheckBox / Department / Grade field of a form (a CheckBox in the list style), not by its "Other" choice
@@ -14384,11 +14436,13 @@ components:
         - Passing only `success_message` automatically sets `success_message_style` to `text`; passing only `success_message_rich_text` sets it to `rich_text`.
         - Changing `success_message_rich_text` requires a plan that includes "Success page rich text". Switching `success_message_style` to `rich_text` also needs "Distribution poster" and "Certificate". If the current style is already `rich_text`, a plan with "Success page rich text" can change its content. An unsupported change returns 402.
         - Switching `entry_submit_mode` to `redirect`, or changing the saved `success_redirect_url` / `success_redirect_fields`, requires a plan that includes "Success redirect", or the request is refused with 402; writing back the values read is accepted. Any other `entry_submit_mode` clears the redirect URL and fields.
+        - Switching `allowed_audience` to `internal` or `weixin_followers_only`, a new or changed `fill_frequency` that is `custom_repeatable` or limits `by_fields`, switching `open_entry_action` to `edit` and turning `open_entry_cancel_reservation` on each require a plan that includes that feature (editing entries of a form with a reservation field needs the reservation one), or the request is refused with 402; a value the form already holds is accepted.
         - `submission_region_limited=true` requires a plan that includes "Submission region limit" and at least one item in `submission_regions`.
         - `merchant_account_id` (小金商户) cannot be bound together with `wxpay_account_id` / `alipay_account_id`; a newly passed payment account must belong to the current account. The request that binds a new one sets `payment_way` to `third_party` and turns `payment_expirable` on unless passed or already `false`; on an existing form, a request that binds no new account does not change them on its own. A form created with a non-empty `setting` starts with `payment_expirable` on unless it is passed.
         - `payment_way` `display_only`, `mock` or `none` unbinds the payment accounts and takes no account in the same request; `third_party` needs one. Unbinding every account turns `third_party` into `none`. `mock` is refused while the account has a payment account.
         - Only `display_only` takes a `currency` other than `CNY`; switching away from it sets `CNY`, and a form with entries refuses any currency change. Non-empty `payment_skip_rules` need `payment_way` `mock` or `third_party`. A quickpay form takes payment accounts only: no `display_only`, `mock`, other currency or `payment_skip_rules`.
         - Notification rules are set through `/forms/{form_token}/notification_rules`.
+        - `single_entry_share` is set only while editing a form; creating one refuses it with 400.
         - A `weixin_collect_way` change the settings page does not offer is refused with 400 and the reason, e.g. turning collecting off while WeChat red envelopes are on.
         - A setting the form's scene locks takes only the scene's default or, on an existing form, its saved value; any other value is refused with 400: `enable_captcha` on a `vote` form (default true), `show_close_count_down` on an `exam` or `evaluation` form (default false).
       properties:
@@ -14406,6 +14460,7 @@ components:
           enum:
           - text
           - rich_text
+          description: After submitting, the page shows `success_message_rich_text` when this is `rich_text` and the plan includes "Success page rich text", and `success_message` otherwise; an exam or evaluation form whose `notice_after_filling_mode` is not `none` shows that result instead when the plan includes it. The message not shown keeps its saved text
         entry_submit_mode:
           type: string
           enum:
@@ -14674,6 +14729,8 @@ components:
             $ref: '#/components/schemas/GenCodeRuleInput'
         daily_repeat_close_rule:
           $ref: '#/components/schemas/DailyRepeatCloseRuleInput'
+        single_entry_share:
+          $ref: '#/components/schemas/SingleEntryShareInput'
       additionalProperties: false
     FormWordingInput:
       type: object
@@ -15233,7 +15290,7 @@ components:
           description: Taken only while password_required is true (sent or stored); ASCII letters, digits and common symbols only
         readable_field_api_codes:
           type: array
-          description: Fields whose values visitors see entry by entry
+          description: Fields whose values visitors see entry by entry; any shareable_fields[].api_code from GET /forms/{form_token}/open_results
           items:
             type: string
         report_field_api_codes:
@@ -15481,7 +15538,7 @@ components:
           - SequenceField
           - LookupField
           - RollupField
-          description: Change the field to this type, keeping its api_code and entries and converting the values; a change that would clear data needs confirm_data_loss. The target is a FieldInput type (a TableColumnInput type on a table); the field's current type changes nothing. A selection field changed to RadioButton, DropDown or ImageRadioButton keeps only its first selected choice. Exam questions and customized fields (Department / Grade) cannot change type in place; remove the field and add a new one instead
+          description: Change the field to this type, keeping its api_code and entries and converting the values; a change that would clear data needs confirm_data_loss. The target is a FieldInput type (a TableColumnInput type on a table); the field's current type changes nothing. A selection field changed to RadioButton, DropDown or ImageRadioButton keeps only its first selected choice. Exam questions and customized fields (Department / Grade) cannot change type in place; remove the field and add a new one instead. The output fields of a data enhancement cannot change type either; untick their outputs through /forms/{form_token}/data_enhancements/{id} instead
         confirm_data_loss:
           type: boolean
           description: Accept that the type change clears data
@@ -15568,7 +15625,7 @@ components:
           maxItems: 20
           items:
             type: string
-          description: Replaces the display fields; a display field named again keeps its settings
+          description: Replaces the display fields; a display field named again keeps its settings. On a plan with form associations, adding one past its quota is refused with 402
         masked_display_field_api_codes:
           type: array
           maxItems: 20
@@ -15622,6 +15679,11 @@ components:
           - string
           - 'null'
           description: The label as HTML, with its formatting. Ignored on write; write the formatting in label
+        public_display_field_api_codes:
+          type: array
+          items:
+            type: string
+          description: api_code of the display fields a visitor can see on the fill page; not writable, so a write may only repeat the current value
         analytics:
           anyOf:
           - $ref: '#/components/schemas/FieldAnalytics'
@@ -16143,7 +16205,7 @@ components:
           description: Several places can be booked in one time slot
         associated_form_token:
           type: string
-          description: Token of the associated form; while the field keeps scope_conditions, a new token needs scope_conditions for the new form in the same request, an empty array to remove them
+          description: Token of the associated form or table; while the field keeps scope_conditions, a new token needs scope_conditions for the new one in the same request, an empty array to remove them
         associated_field_api_codes:
           type: array
           minItems: 1
@@ -16153,7 +16215,7 @@ components:
           description: api_code of the association key fields
         privacy_safe:
           type: boolean
-          description: 'Privacy protection of the association: the fill page lists none of the associated form''s records and offers only the ones matching what the filler types, which has to be the exact value when the key is a text, name, mobile, email, telephone or ID card field. It masks nothing; masked_display_field_api_codes masks the values of display fields'
+          description: 'Privacy protection of the association: the fill page lists none of the associated form''s records and offers only the ones matching what the filler types, which has to be the exact value when the key is a text, name, mobile, email, telephone or ID card field, or a text, link or sequence column of a table. It masks nothing; masked_display_field_api_codes masks the values of display fields'
         scope_conditions:
           type: array
           description: Conditions of a LookupField / RollupField (on columns of the related table) or of a FormAssociation (on fields of the associated form). Conditions sharing a `group_index` are joined by AND, or by OR when it is negative, and the groups are joined by OR; leaving it out is group 0. An empty array removes the conditions
@@ -16224,7 +16286,7 @@ components:
           type:
           - string
           - 'null'
-          description: api_code, in the related table, of the column whose values are shown or computed
+          description: api_code, in the related table, of the column whose values are shown or computed. Of a form read through a column listing its entries, a field keeping part of its value apart (a mobile taking international numbers, a choice with other or fill-in text) is refused, and a LookupField reads only fields of a table column type, TextField, NameField or DropDown
         aggregation:
           type:
           - string
@@ -16729,7 +16791,7 @@ components:
           - repeatable
           - repeatable_by_day
           - custom_repeatable
-          description: Limit type; custom_repeatable is a paid feature
+          description: Limit type; a new or changed custom_repeatable limit needs a plan that includes it, or 402
         condition:
           type: string
           enum:
@@ -16737,7 +16799,7 @@ components:
           - by_ip
           - by_device
           - by_fields
-          description: What identifies the same submitter; by_fields is a paid feature. Cleared when fill_type is unlimited. With by_weixin the form is filled in only inside WeChat (weixin_limited turns on, and passing weixin_limited false is refused), and a form that collects no WeChat info starts collecting the submitter's openid through Jinshuju's official account unless weixin_collect_way is passed too; changing condition later turns neither off
+          description: What identifies the same submitter; a new or changed by_fields limit needs a plan that includes it, or 402. Cleared when fill_type is unlimited. With by_weixin the form is filled in only inside WeChat (weixin_limited turns on, and passing weixin_limited false is refused), and a form that collects no WeChat info starts collecting the submitter's openid through Jinshuju's official account unless weixin_collect_way is passed too; changing condition later turns neither off
         cycle_period:
           type: string
           enum:
@@ -16847,7 +16909,7 @@ components:
           - distribution_poster
           - certificate
           -
-          description: Style of the success page
+          description: Style of the success page. After submitting, the page shows `success_message_rich_text` when this is `rich_text` and the plan includes "Success page rich text", and `success_message` otherwise; an exam or evaluation form whose `notice_after_filling_mode` is not `none` shows that result instead when the plan includes it. The message not shown keeps its saved text
         entry_submit_mode:
           type: string
           enum:
@@ -17255,7 +17317,7 @@ components:
             type: string
     SingleEntryShareInput:
       type: object
-      description: What the page of a shared entry shows; only the keys present are written. Needs `single_entry_sharing` in the plan (402 otherwise), and a table refuses it with 400
+      description: What the page of a shared entry shows; only the keys present are written. Needs `single_entry_sharing` in the plan (402 otherwise), except that `enabled` false sent alone turns sharing off on any plan; a table refuses it with 400
       properties:
         enabled:
           type: boolean
@@ -17386,7 +17448,7 @@ components:
           - rich_text
           - distribution_poster
           - certificate
-          description: distribution_poster requires form distribution to be on, certificate requires certificates to be on
+          description: distribution_poster requires form distribution to be on, certificate requires certificates to be on. After submitting, the page shows `success_message_rich_text` when this is `rich_text` and the plan includes "Success page rich text", and `success_message` otherwise; an exam or evaluation form whose `notice_after_filling_mode` is not `none` shows that result instead when the plan includes it. The message not shown keeps its saved text
         enable_qrcode:
           type: boolean
           description: Show a QR code at the top right of the fill page on a computer, to scan and fill in the form on a phone; a card-layout form shows none
@@ -17456,7 +17518,7 @@ components:
           type: string
           description: Taken only while password_required is true (sent or already on), otherwise 400; only ASCII letters, digits and common symbols are allowed
         allowed_audience:
-          description: Who can fill in
+          description: Who can fill in; switching to internal or weixin_followers_only needs a plan that includes it, or 402
           anyOf:
           - type: string
             enum:
@@ -19894,6 +19956,7 @@ components:
       - id
       - title
       - role
+      - creator
       - versions_count
       - latest_version
       - created_conversation_url
@@ -19912,6 +19975,21 @@ components:
           - manager
           - viewer
           description: The current user's role on it; a `viewer` can open and download it but not change, delete or share it
+        creator:
+          type:
+          - object
+          - 'null'
+          description: Who created it; null when the user no longer exists
+          required:
+          - id
+          - name
+          properties:
+            id:
+              type: string
+              description: User id
+            name:
+              type: string
+              description: Display name; one that is an email or mobile number is masked when the user is of another account
         versions_count:
           type: integer
           description: How many versions it has
@@ -19924,6 +20002,7 @@ components:
           - url
           - banned
           - created_at
+          - delivered_by
           - conversation_url
           - download_url
           properties:
@@ -19945,11 +20024,26 @@ components:
               type: string
               format: date-time
               description: When this version was delivered; the list is sorted by it
+            delivered_by:
+              type:
+              - object
+              - 'null'
+              description: Who delivered this version, the creator or a manager; null when the user no longer exists
+              required:
+              - id
+              - name
+              properties:
+                id:
+                  type: string
+                  description: User id
+                name:
+                  type: string
+                  description: Display name; one that is an email or mobile number is masked when the user is of another account
             conversation_url:
               type:
               - string
               - 'null'
-              description: The Jiri conversation this version was delivered in, the last one to change the artifact; null unless the current user delivered it
+              description: The Jiri conversation this version was delivered in, the last one to change the artifact, or for a version restored from an earlier one the conversation that delivered that one; null unless the current user delivered it
             download_url:
               type:
               - string
@@ -20058,8 +20152,24 @@ components:
     ArtifactDataSourceListResponse:
       type: object
       required:
+      - id
+      - artifact_id
+      - version
       - data
       properties:
+        id:
+          type: string
+          description: The id of the version read; an artifact id in the path reads its latest version, whose id this is
+        artifact_id:
+          type:
+          - string
+          - 'null'
+          description: The id of the artifact the version belongs to; null for a version stored before artifacts were grouped
+        version:
+          type:
+          - integer
+          - 'null'
+          description: The version number; null for a version stored before artifacts were numbered
         data:
           type: array
           items:
@@ -20199,11 +20309,30 @@ components:
     FormPublishedArtifactListResponse:
       type: object
       required:
+      - form
       - total
       - count
       - data
       - next
       properties:
+        form:
+          type: object
+          required:
+          - token
+          - name
+          - kind
+          properties:
+            token:
+              type: string
+            name:
+              type: string
+            kind:
+              type: string
+              enum:
+              - form
+              - table
+              - quickpay
+          description: The form or table the pages use
         total:
           type: integer
           description: How many pages use the form
@@ -21108,7 +21237,7 @@ components:
           description: api_code of a column of this form, saved as where a grid view's frozen columns end, or null for none; only a grid view takes a new one
         filter:
           type: array
-          description: Array of filters, replaced as a whole; an empty array clears the filters; returns 422 when it is not an array or has a serial_number or creator_id condition, which a view cannot keep
+          description: Array of filters, replaced as a whole; an empty array clears the filters; returns 422 when it is not an array or has a serial_number or creator_id condition, which a view cannot keep; two or more conditions take a plan with `multi_data_filter` (402 otherwise), unless the view already holds at least as many
           items:
             $ref: '#/components/schemas/FormViewFilterCondition'
         title:
@@ -21667,7 +21796,7 @@ components:
         editable:
           type: boolean
           default: false
-          description: Whether the searcher can edit this field on the results page; read back as false for a field whose display suggestion is not editable
+          description: Whether the searcher can edit this field on the results page; read back as false for a field whose display suggestion is not editable. Kept when the query's account loses `修改查询数据`, but visitors cannot edit until its plan includes it again
         protected:
           type: boolean
           default: false
@@ -24974,7 +25103,7 @@ components:
           maxItems: 20
           items:
             type: string
-          description: api_code of the fields to display
+          description: api_code of the fields to display; on a plan with form associations, more than its quota is refused with 402, and a plan without them saves the field and lists it in unusable_features
         masked_display_field_api_codes:
           type: array
           maxItems: 20
@@ -24990,7 +25119,7 @@ components:
           description: 'Text each association key field shows before a record is picked, keyed by its api_code (one of associated_field_api_codes), e.g. {"field_1": "Pick your name"}; a key field left out, or given null or an empty string, shows the default'
         associated_form_token:
           type: string
-          description: Token of the associated form
+          description: Token of the associated form or table; a table gets a read-only relation column listing the entries that pick each of its rows
         associated_field_api_codes:
           type: array
           minItems: 1
@@ -25000,7 +25129,7 @@ components:
           description: api_code of the association key fields
         privacy_safe:
           type: boolean
-          description: 'Privacy protection of the association: the fill page lists none of the associated form''s records and offers only the ones matching what the filler types, which has to be the exact value when the key is a text, name, mobile, email, telephone or ID card field. It masks nothing; masked_display_field_api_codes masks the values of display fields'
+          description: 'Privacy protection of the association: the fill page lists none of the associated form''s records and offers only the ones matching what the filler types, which has to be the exact value when the key is a text, name, mobile, email, telephone or ID card field, or a text, link or sequence column of a table. It masks nothing; masked_display_field_api_codes masks the values of display fields'
         scope_conditions:
           type: array
           description: Offers only the records of the associated form that match. Conditions sharing a `group_index` are joined by AND, or by OR when it is negative, and the groups are joined by OR; leaving it out is group 0. An empty array removes the conditions and offers every record. While the field keeps conditions, a new `associated_form_token` needs them sent along
@@ -25013,7 +25142,7 @@ components:
             properties:
               trigger:
                 type: string
-                description: A field of the associated form, as `GET /forms/{associated_form_token}/condition_triggerable_fields` lists it
+                description: A field of the associated form, as `GET /forms/{associated_form_token}/condition_triggerable_fields?fields_context=form_association` lists it
               operator:
                 type: string
                 enum:
@@ -27578,13 +27707,13 @@ components:
           type:
           - string
           - 'null'
-          description: Text shown under the choice (its description); give this or description_url, not both. Only RadioButton, CheckBox, ImageRadioButton and ImageCheckBox take it; table and matrix columns do not
+          description: Text shown under the choice (its description); give this or description_url, not both. Only RadioButton, CheckBox, ImageRadioButton, ImageCheckBox and the question types built on them take it; table and matrix columns do not
         description_url:
           type:
           - string
           - 'null'
           format: uri
-          description: An http or https link the choice description opens instead of a text; give this or description_text, not both. Only RadioButton, CheckBox, ImageRadioButton and ImageCheckBox take it; table and matrix columns do not
+          description: An http or https link the choice description opens instead of a text; give this or description_text, not both. Only RadioButton, CheckBox, ImageRadioButton, ImageCheckBox and the question types built on them take it; table and matrix columns do not
         image_url:
           type: string
           format: uri
@@ -28352,7 +28481,9 @@ components:
           type: string
           description: Field api_code
         field_label:
-          type: string
+          type:
+          - string
+          - 'null'
           description: Field label
         has_data:
           type: boolean
@@ -28579,7 +28710,7 @@ components:
             type: string
         structure_specs:
           type: object
-          description: What each key of `structure` may hold, keyed by structure key, as the JSON Schema the create request validates it against, with every `$ref` followed; read the keys a nested item takes here. A key the request schema does not define is left out
+          description: What each key of `structure` may hold, keyed by structure key, as the JSON Schema the create request validates it against, with every `$ref` followed; read the keys a nested item takes here. `choices` lists only the keys a choice of this type takes, where the request schema is shared by several types. A key the request schema does not define is left out
           additionalProperties:
             type: object
         summary:
@@ -38880,6 +39011,7 @@ components:
       - display_field_api_codes
       - masked_display_field_api_codes
       - prompts
+      - public_display_field_api_codes
       - api_code_alias
       - raw_label
       - analytics
@@ -38925,7 +39057,7 @@ components:
             properties:
               trigger:
                 type: string
-                description: A field of the associated form, as `GET /forms/{associated_form_token}/condition_triggerable_fields` lists it
+                description: A field of the associated form, as `GET /forms/{associated_form_token}/condition_triggerable_fields?fields_context=form_association` lists it
               operator:
                 type: string
                 enum:
@@ -38990,6 +39122,10 @@ components:
             type:
             - string
             - 'null'
+        public_display_field_api_codes:
+          type: array
+          items:
+            type: string
         api_code_alias:
           type:
           - string
@@ -44725,7 +44861,7 @@ components:
           type:
           - string
           - 'null'
-          description: api_code, in the related table, of the column whose values are shown or computed
+          description: api_code, in the related table, of the column whose values are shown or computed. Of a form read through a column listing its entries, a field keeping part of its value apart (a mobile taking international numbers, a choice with other or fill-in text) is refused, and a LookupField reads only fields of a table column type, TextField, NameField or DropDown
         scope_conditions:
           type: array
           description: Reads only the linked rows that match. Conditions sharing a `group_index` must all hold, different groups are alternatives; an empty array removes the conditions
@@ -44895,7 +45031,7 @@ components:
           type:
           - string
           - 'null'
-          description: api_code, in the related table, of the column whose values are shown or computed
+          description: api_code, in the related table, of the column whose values are shown or computed. Of a form read through a column listing its entries, a field keeping part of its value apart (a mobile taking international numbers, a choice with other or fill-in text) is refused, and a LookupField reads only fields of a table column type, TextField, NameField or DropDown
         aggregation:
           type:
           - string
@@ -45720,4 +45856,4 @@ components:
                 description: The read-only field it fills
         points:
           type: integer
-          description: Most AI points filling the outputs of one entry costs the form owner, by the outputs turned on
+          description: AI points each entry costs the form owner for this lookup
