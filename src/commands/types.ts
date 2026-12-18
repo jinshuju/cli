@@ -1,6 +1,31 @@
 import type { HttpClient, HttpRequest } from '../http.js';
 import type { OptionSpec } from '../options.js';
 import type { TextHints } from '../render.js';
+import type { OperationId } from '../spec.js';
+
+/**
+ * Where the JSON a command takes goes in the request it sends: an
+ * operation's body, at the top or under `at` (`field_rules`, `fields.add[]`,
+ * `entries[]`), or the document one of its query parameters carries
+ * (`param: 'checks'`). `--help <key>` reads the key's description from there.
+ */
+export interface BodyTarget {
+  readonly operation: OperationId;
+  readonly at?: string;
+  /** A query parameter whose value is the JSON as a document, instead of the body. */
+  readonly param?: string;
+}
+
+/**
+ * The payload a command takes, by the flags it was given. The cases are tried
+ * in order and the first whose `when` flags are all on the line wins; the last
+ * has no `when` and is what the command sends otherwise.
+ */
+export interface CommandBody {
+  readonly cases: readonly { readonly when?: readonly string[]; readonly target: BodyTarget }[];
+  /** Keys the command takes out of the payload and sends to an operation of their own. */
+  readonly keys?: Readonly<Record<string, OperationId>>;
+}
 
 export interface ArgSpec {
   readonly name: string;
@@ -44,6 +69,11 @@ export interface Command {
    * guess it — so the commands that take a payload show one.
    */
   readonly payload?: readonly string[];
+  /**
+   * Where `--json` (or `--batch`) goes, for `--help <key>` and the payload keys
+   * in help. Every command that takes JSON declares it; nothing else reads it.
+   */
+  readonly body?: CommandBody;
   readonly examples?: readonly string[];
   /** The one request the command is. Most commands are this and nothing else. */
   readonly request?: (input: CommandInput) => HttpRequest;

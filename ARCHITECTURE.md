@@ -14,7 +14,10 @@ says what the CLI does; this says how, for whoever changes it next.
   a command cannot be reachable without help and cannot accept a flag it never
   described.
 - **No runtime dependencies.** Node 20's `fetch`, `FormData`, `node:test` and
-  `node:http` are enough. The install is the package and nothing else.
+  `node:http` are enough. The install is the package and nothing else. The one
+  piece of someone else's code it runs, the `yaml` parser behind `--help <key>`,
+  is copied into `dist/vendor/yaml` at build time from its browser build; `yaml`
+  stays a devDependency and nothing is installed beside the package.
 - **The server owns its vocabulary.** Field types, scenes, operators and
   aggregation functions are the API's to define and to refuse. The CLI checks
   shapes and passes words through; the words its own flags offer are read from
@@ -33,6 +36,8 @@ scripts/
   fetch-spec.mjs    downloads it
   generate.mjs      spec/openapi.yaml -> src/generated/operations.ts; the one place that reads OpenAPI
   spec-diff.mjs     what changed between two copies, for the spec-sync pull request
+  bundle.mjs        after tsc: the yaml browser build into dist/vendor/yaml, and
+                    spec/openapi.yaml as dist/spec/openapi.json, descriptions kept (built, never committed)
 
 src/
   cli-bin.ts        #!/usr/bin/env node — runs runCli, writes the result, sets the exit code
@@ -50,7 +55,14 @@ src/
   local.ts          runs the auth and config commands (they never reach the API)
   options.ts        the shared option grammar, and the parsers for --filter, --sort, --metric
   spec.ts           call(): an operation as a request, path and query checked against the spec;
-                    the values a flag takes
+                    the values a flag takes; the top-level keys of a command's payload
+  spec-live.ts      the openapi.yaml the API serves, for --help <key> only: fetched with its ETag,
+                    cached beside the config file, falling back to dist/spec/openapi.json
+  help/
+    schema-doc.ts   one key of a payload, read off a whole OpenAPI document: type, values,
+                    description, the rules of the schema it belongs to, one level of keys; 16KB at most
+    parameter-help.ts
+                    --help <key>: which word is the key, which operation the flags pick, which spec answers
   schema.ts         a value held to a schema of the generated table: what is wrong, and how surely
   preflight.ts      the one look at a body before it is sent; refuses what no newer spec could take
   testing/
@@ -70,7 +82,10 @@ src/
   version.ts        VERSION, read from package.json
 ```
 
-Dependencies point downward: `cli.ts` knows everything, `commands/` knows
+Dependencies point downward: `cli.ts` knows everything, `help/parameter-help.ts`
+knows `args`, `config`, `spec-live` and `help/schema-doc.ts`, which knows only
+`help.ts`'s `editDistance` and `errors`; `spec-live.ts` knows the generated
+table's date and nothing of the client; `commands/` knows
 `options`, `spec`, `http` and `render` types, `preflight.ts` knows `schema`,
 `spec` and `errors`, `spec.ts` and `schema.ts` know the generated table,
 `errors` and `values`, `http.ts` knows `config`, `auth` and `errors`, and
@@ -113,17 +128,18 @@ Dependencies point downward: `cli.ts` knows everything, `commands/` knows
 
 A `Command` is data, not a class:
 
-| field                                           | meaning                                                                                                    |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `path`                                          | the words that select it: `['entry', 'list']`                                                              |
-| `summary`, `description`, `examples`, `payload` | what help shows; nothing else is                                                                           |
-| `args`, `options`                               | what it accepts; anything not listed is refused                                                            |
-| `request(input)`                                | the one request the command is, for the commands that are one, made with `call`                            |
-| `run(input, client)`                            | for the commands that are more than one request, or must decide how many; returns what to print            |
-| `paginate`                                      | which keys hold the rows and the cursor, so `--all` can follow it                                          |
-| `select`, `render`                              | narrow the payload; reshape it for text only                                                               |
-| `row`                                           | reshape each row of a listing, on every page `--all` reads as on one page                                  |
-| `text`                                          | hints the text renderer cannot read off the payload: the listing key, the lists worth breaking a table for |
+| field                                           | meaning                                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `path`                                          | the words that select it: `['entry', 'list']`                                                                |
+| `summary`, `description`, `examples`, `payload` | what help shows; nothing else is                                                                             |
+| `body`                                          | where `--json` / `--batch` goes, by the flags given: the operation, and `at` inside it, `--help <key>` reads |
+| `args`, `options`                               | what it accepts; anything not listed is refused                                                              |
+| `request(input)`                                | the one request the command is, for the commands that are one, made with `call`                              |
+| `run(input, client)`                            | for the commands that are more than one request, or must decide how many; returns what to print              |
+| `paginate`                                      | which keys hold the rows and the cursor, so `--all` can follow it                                            |
+| `select`, `render`                              | narrow the payload; reshape it for text only                                                                 |
+| `row`                                           | reshape each row of a listing, on every page `--all` reads as on one page                                    |
+| `text`                                          | hints the text renderer cannot read off the payload: the listing key, the lists worth breaking a table for   |
 
 A command has one of `request` and `run`, never both. `run` exists for form
 create with an exam settings block (two requests, and the second may be
@@ -228,6 +244,75 @@ what `field update` takes, and nothing is reshaped on either side. Without the
 header the API answers in `2013-07-03`, which the published spec no longer
 describes. A newer version changes what the commands read, so moving to one is
 a change to the code that reads it, made by hand; a spec sync never moves it.
+
+## Parameter help
+
+`jinshuju <command> --help <key>` describes one key of what the command's
+`--json` takes: its type, the values it takes, the description goldendata wrote
+for it, the rules of the schema it belongs to, and the keys one level under it.
+It reads them from the openapi.yaml the API serves, not from the generated
+table, which keeps no descriptions.
+
+- **The key** is the word right after `--help`, when that comes after the words
+  naming the command (`args.leadingWordIndexes`). `form edit Kp7mQ2 --help` is
+  still the command help and `--help entry list` still the help of entry list;
+  `form edit --help Kp7mQ2` reads Kp7mQ2 as a key, and the error says which
+  command was probably meant. `.` is the payload as a whole.
+- **The operation** is the command's `body`: cases tried in order, the first
+  whose flags are all on the line winning (`entry update --table x --replace`
+  is `replaceTableEntry`), and `at` saying where in that operation's body the
+  command puts what it was given (`field add` puts it in `fields.add[]`).
+  `keys` names what the command takes out of the payload and sends elsewhere:
+  `exam_setting` on `form create` and `form edit`. A test holds every `body` to
+  the command's flags and the generated table, and runs the examples to check
+  the case each picks is the operation it sends to.
+- **The spec** is `spec-live.ts`'s: the API's own copy, asked for at the host
+  the command would have sent to (path included, so jiri's proxy answers it)
+  with whatever token is already there, never refreshed; at most once in five
+  minutes, not again within a minute of a failure, 3 seconds at most, no
+  redirect, 10MB at most. A 304 to the kept ETag keeps the cached copy. The
+  cache is `cache/` beside the config file in effect, one per origin (jiri's
+  hosts differ only by path); then `dist/spec/openapi.json`. `--offline` goes
+  straight to the bundled copy. `--output json` always says which, as
+  `source`: `live`, `cache` or `bundled@<date>`. Text says so only for the
+  bundled copy, which may be out of date, in a line that needs no explaining:
+  `source: bundled copy from 2026-12-08 (the API's openapi.yaml was
+unreachable; may be out of date)`. The cache files carry a
+  `format`; one this CLI does not know is no cache, and the document is used
+  only beside the meta that describes it (same hash).
+- **A spec that moved on**: when the served or cached spec no longer has the
+  operation a command's `body` names, or the `at` under it, the answer comes
+  from the bundled copy instead, with a `note` line under `source` saying the
+  CLI may need upgrading. That is not the caller's mistake, so not exit 2; a
+  key nobody has still is.
+- **The rules**, the description of the schema a key sits in, come whole for
+  a top-level key or `.`. A nested key (`setting.fill_frequency`) gets only
+  the entries of them (paragraphs, `- ` items) that name it as
+  `` `fill_frequency` ``: the rest are about its siblings. When none does, a
+  `parent rules:` line (`parent_rules` in JSON) gives the help that shows them
+  all, the path one level up.
+- **Branches** of a `oneOf` / `anyOf` are named by their schema when they are
+  a `$ref`; one written out in place is summed up (`array of string`,
+  `object: key1, key2, …`, `string [a | b]`) with the first sentence of its
+  description, a union inside it listed one level down. A key several shapes
+  share (`answers` on a dozen question types) lists each distinct schema once.
+- **The answer** fits in 16KB as printed, because jiri's bash keeps only the
+  last 16KB: keys are dropped from the end, with a line saying how many and how
+  to see one.
+
+`cli-bin` exits as soon as stdout and stderr are flushed, instead of waiting
+for the event loop to drain: a fetch aborted while connecting to a host that
+drops packets otherwise holds the process for undici's own ten-second connect
+timeout.
+
+Only `--help <key>` reaches the network. The command help and the root help
+stay synchronous and offline; the command help lists the payload's top-level
+keys from the generated table.
+
+What a key means is written once, in goldendata's openapi.yaml. A command's
+`payload` holds an example and what crosses operations (a key two commands
+share, what is sent elsewhere), never a description of a key: that goes stale
+here the day goldendata changes it there.
 
 ## Errors and exit codes
 

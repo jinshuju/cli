@@ -63,6 +63,7 @@ export const TABLE: readonly Command[] = [
   },
   {
     path: ['table', 'create'],
+    body: { cases: [{ target: { operation: 'createTable' } }] },
     summary: 'Create a table',
     description:
       'Column types use the API v1 names, but a table takes fewer of them than a form: ' +
@@ -115,6 +116,7 @@ export const TABLE: readonly Command[] = [
   },
   {
     path: ['table', 'edit'],
+    body: { cases: [{ target: { operation: 'updateTable' } }] },
     summary: 'Edit a table',
     description:
       'The payload carries the operations to apply: name, description, setting, and columns as ' +

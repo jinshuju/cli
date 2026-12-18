@@ -366,3 +366,58 @@ function valuesOf(schema: Schema): string[] {
   const own = (here.enum ?? []).filter((value): value is string => typeof value === 'string');
   return [...own, ...(here.anyOf ?? []).flatMap((part) => (typeof part === 'object' ? valuesOf(part) : []))];
 }
+
+// --- where a command's JSON goes ----------------------------------------------
+
+/** An operation's body, or the document one of its query parameters carries, at a path inside it. */
+export interface PayloadTarget {
+  readonly operation: OperationId;
+  readonly at?: string;
+  readonly param?: string;
+}
+
+/**
+ * The schema a command's JSON is held to in the generated table: the body or
+ * the parameter's document, walked to `at` (`fields.add[]`; a bare `[]` steps
+ * into a root list). Undefined when any of it is missing.
+ */
+export function targetSchema(target: PayloadTarget): Schema | undefined {
+  const op = OPERATIONS[target.operation];
+  if (!op) return undefined;
+  const root =
+    target.param === undefined
+      ? op.body?.content['application/json']
+      : op.parameters.find((param) => param.name === target.param && param.content === 'application/json')?.schema;
+  if (!root || !target.at) return root;
+  let schema: Schema | undefined = root;
+  for (const step of target.at.split('.')) {
+    if (!schema) return undefined;
+    const many = step.endsWith('[]');
+    const name = many ? step.slice(0, -2) : step;
+    if (name !== '') schema = propertyOf(schema, name);
+    if (schema && many) schema = typeof resolved(schema).items === 'object' ? itemsOf(schema) : undefined;
+  }
+  return schema;
+}
+
+/**
+ * The top-level keys of a command's JSON, by name only — the generated table
+ * keeps no descriptions — for the payload section of its help. A list's keys
+ * are its items'. `open` says it takes keys beyond these, as an entry does.
+ */
+export function payloadKeys(target: PayloadTarget): { keys: readonly string[]; open: boolean } {
+  let schema = targetSchema(target);
+  if (!schema) return { keys: [], open: false };
+  const here = resolved(schema);
+  if (!here.properties && typeof here.items === 'object') schema = itemsOf(schema);
+  const keys = new Set<string>();
+  let open = false;
+  const collect = (part: Schema) => {
+    const at = resolved(part);
+    for (const name of Object.keys(at.properties ?? {})) keys.add(name);
+    if (at.additionalProperties === true || typeof at.additionalProperties === 'object') open = true;
+    for (const inner of at.allOf ?? []) if (typeof inner === 'object') collect(inner);
+  };
+  collect(schema);
+  return { keys: [...keys], open };
+}

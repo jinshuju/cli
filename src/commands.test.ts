@@ -23,8 +23,17 @@ const url = (request: HttpRequest): string => withQuery(request.path, request.qu
  */
 const NO_CONFIG = join(mkdtempSync(join(tmpdir(), 'jsj-test-')), 'config.json');
 
+/**
+ * `--help <key>` is the one help that reaches the network; nothing here means
+ * to, so a fetch that fails is the default and a test that asks gets an error
+ * rather than quietly reading the live spec.
+ */
+const NO_FETCH = (async () => {
+  throw new Error('a test reached for the network');
+}) as typeof fetch;
+
 function cli(args: string[], runtime: CliRuntime = {}) {
-  return runCli([...args, '--config', NO_CONFIG], runtime);
+  return runCli([...args, '--config', NO_CONFIG], { fetch: NO_FETCH, ...runtime });
 }
 
 /**

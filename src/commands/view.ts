@@ -52,6 +52,12 @@ export const VIEW: readonly Command[] = [
   },
   {
     path: ['view', 'create'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'createTableView' } },
+        { target: { operation: 'createFormView' } }
+      ]
+    },
     summary: 'Create a view',
     description:
       'A view carries its own filter, sort and columns, so `entry list --view` needs none of them. ' +
@@ -64,6 +70,12 @@ export const VIEW: readonly Command[] = [
   },
   {
     path: ['view', 'edit'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'updateTableView' } },
+        { target: { operation: 'updateFormView' } }
+      ]
+    },
     summary: 'Edit a view',
     description: 'Only what is named changes; --name renames it.',
     args: [{ name: 'view', required: true, description: 'View token' }],

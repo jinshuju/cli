@@ -577,6 +577,10 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'create'],
+    body: {
+      cases: [{ target: { operation: 'createForm' } }],
+      keys: { exam_setting: 'updateExamSetting', evaluation_setting: 'updateEvaluationSetting' }
+    },
     summary: 'Create a form',
     description:
       'Field types use the API v1 names. Run `jinshuju field types` for the full list and what each ' +
@@ -639,6 +643,10 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateForm' } }],
+      keys: { exam_setting: 'updateExamSetting', evaluation_setting: 'updateEvaluationSetting' }
+    },
     summary: 'Edit a form',
     description:
       'The payload carries the operations to apply: name, description, setting, layout, and fields as ' +
@@ -736,6 +744,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'theme', 'set'],
+    body: { cases: [{ target: { operation: 'updateFormTheme' } }] },
     summary: "Set a form's theme",
     description:
       'The primary colour has a flag of its own, and --wallpaper and --header each upload an image and ' +
@@ -788,6 +797,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'setting', 'edit'],
+    body: { cases: [{ target: { operation: 'updateFormSetting' } }] },
     summary: "Edit a form's settings, the WeChat share card among them",
     description:
       'Writes the settings through their own endpoint, which takes the few that a `form edit` payload ' +
@@ -858,6 +868,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'rule', 'edit'],
+    body: { cases: [{ target: { operation: 'updateForm', at: 'field_rules' } }] },
     summary: 'Edit the field display rules of a form',
     description: 'The payload is {add, update, remove}; a rule is targeted by the index `form rule get` shows.',
     args: [{ name: 'form', required: true, description: 'Form token' }],
@@ -880,6 +891,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'redirect-rule', 'edit'],
+    body: { cases: [{ target: { operation: 'updateForm', at: 'redirect_rules' } }] },
     summary: 'Edit where a form sends a submission that meets conditions, instead of its success page',
     description:
       'The payload is {add, update, remove}; a rule is targeted by the index `form redirect-rule get` shows. ' +
@@ -912,6 +924,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'result-share', 'create'],
+    body: { cases: [{ target: { operation: 'createOpenResult' } }] },
     summary: "Share a form's results through a link, answered in url",
     description:
       'Visitors see the values of --fields entry by entry and the statistics of --stats; a list left out ' +
@@ -929,6 +942,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'result-share', 'edit'],
+    body: { cases: [{ target: { operation: 'updateOpenResult' } }] },
     summary: 'Edit a result share, or turn it off and on',
     description:
       'Only what is named changes, and a list given replaces the one stored; the link stays the same. ' +
@@ -975,6 +989,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'wheel-fortune', 'edit'],
+    body: { cases: [{ target: { operation: 'updateWheelFortune' } }] },
     summary: "Set up a form's lucky wheel and turn it on or off",
     description:
       'Respondents go to the wheel after submitting once it is on. --prize-image uploads an image ' +
@@ -1051,6 +1066,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'quickpay', 'edit'],
+    body: { cases: [{ target: { operation: 'updateQuickpaySetting' } }] },
     summary: "Set a quick payment form's payment mode, and what buyers get once they pay",
     description:
       "--deliverable-file uploads a file of up to 200 MB and sets it on the payload's deliverable of " +

@@ -765,6 +765,13 @@ export const ENTRY: readonly Command[] = [
   },
   {
     path: ['entry', 'create'],
+    body: {
+      cases: [
+        { when: ['--batch'], target: { operation: 'createEntriesBatch', at: 'entries[]' } },
+        { when: ['--table'], target: { operation: 'createTableEntry' } },
+        { target: { operation: 'createEntry' } }
+      ]
+    },
     summary: 'Create entries',
     description:
       'The payload is keyed by field api_code, not by field label. --batch takes a list of them and ' +
@@ -794,6 +801,15 @@ export const ENTRY: readonly Command[] = [
   },
   {
     path: ['entry', 'update'],
+    body: {
+      cases: [
+        { when: ['--batch'], target: { operation: 'patchEntriesBatch', at: 'entries[]' } },
+        { when: ['--table', '--replace'], target: { operation: 'replaceTableEntry' } },
+        { when: ['--replace'], target: { operation: 'replaceEntry' } },
+        { when: ['--table'], target: { operation: 'updateTableEntry' } },
+        { target: { operation: 'updateEntry' } }
+      ]
+    },
     summary: 'Update entries',
     description:
       'The payload merges onto the entry, leaving the fields it does not name alone; --replace ' +
