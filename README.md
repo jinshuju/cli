@@ -233,6 +233,7 @@ jinshuju form copy Kp7mQ2 --name 第二期 --with-notification-rules
 jinshuju form move Kp7mQ2 --folder Fd2xK8         # without --folder, moves it out of its folder
 jinshuju form theme set Kp7mQ2 --primary-color "#1F6FEB"
 jinshuju form setting edit Kp7mQ2 --json '{"weixin_share":{"title":"2026 年会报名"}}'   # the card a link shows in WeChat
+jinshuju form user-setting edit Kp7mQ2 --json '{"weixin_notification":true}'   # WeChat you on each new entry; weixin_bind from form user-setting get says if you can
 jinshuju form redirect-rule edit Kp7mQ2 --json @redirect-rules.json   # where a submission meeting conditions goes instead
 jinshuju form cooperator add Kp7mQ2 --user 6512a1c2d3e4f5a6b7c8d9d3 --role data_viewer   # account members; no invitation is sent
 jinshuju form cooperator update Kp7mQ2 6512a1c2d3e4f5a6b7c8d9d3 --role data_maintainer   # user_id from form cooperator list
@@ -297,6 +298,7 @@ jinshuju checkin edit 42 --success-message '签到成功，$(field_1)'   # what 
 jinshuju notification create --form Kp7mQ2 --approach SMS --recipients field_2 --template-id 6650a1 --placeholder field_1
 jinshuju notification list --form Kp7mQ2             # each rule says whether it can send, and why not
 jinshuju notification log 6650b2 --form Kp7mQ2 --from 2026-10-01   # what the rule sent: how many succeeded, failed, and why
+jinshuju form user-setting get Kp7mQ2                 # a reminder to yourself of new entries is not a rule, but your own setting
 ```
 
 Deletion always requires `--yes`, and so does a state flow event, which cannot

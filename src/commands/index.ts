@@ -74,7 +74,9 @@ export const RESOURCES: readonly Resource[] = [
     note:
       'An SMS rule needs an approved template of your own, shared in the account or official (`sms template list`). ' +
       'A rule under review is saved but does not send; `notification get` says why a rule cannot send. ' +
-      'Only a manager of the form can create, edit or delete its rules. `notification edit --disable` turns a rule off for now.'
+      'Only a manager of the form can create, edit or delete its rules. `notification edit --disable` turns a rule off for now. ' +
+      'Being reminded yourself, by WeChat or email, whenever the form gets an entry is not a rule: it is your own ' +
+      'setting of the form, `form user-setting edit`, and any role on the form with data read rights can turn it on.'
   },
   {
     name: 'routine',
