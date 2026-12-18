@@ -58,6 +58,15 @@ test('--offline is read before the command and after it', async () => {
   }
 });
 
+test('a key inside a branch written out in place is found, and offered when misspelt', async () => {
+  const found = await cli(['field', 'update-choices', '--help', 'remove[].api_code', '--offline']);
+  assert.equal(found.exitCode, 0, found.stderr);
+  assert.match(found.stdout, /^path: remove\[\]\.api_code$/m);
+  const misspelt = await cli(['field', 'update-choices', '--help', 'remove[].api_cod', '--offline']);
+  assert.equal(misspelt.exitCode, 2);
+  assert.match(misspelt.stderr, /Nearest: remove\[\]\.api_code/);
+});
+
 test('--offline anywhere but with --help <key> is refused', async () => {
   const client: HttpClient = { request: async () => ({}) as never };
   const remote = await cli(['form', 'list', '--offline'], { client, env: { JINSHUJU_ACCESS_TOKEN: 'tok' } });

@@ -349,3 +349,75 @@ test('a branch with no name is summed up by its type and the first sentence of i
   assert.match(text, /^ {4}one of several shapes {2}— Deeper still\.$/m);
   assert.doesNotMatch(text, /^ {6}/m);
 });
+
+// --- keys inside branches written out in place ------------------------------------
+
+const INLINE = {
+  openapi: '3.1.0',
+  paths: {
+    '/i': {
+      post: {
+        operationId: 'i',
+        requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/Body' } } } }
+      }
+    }
+  },
+  components: {
+    schemas: {
+      Body: {
+        type: 'object',
+        properties: {
+          remove: {
+            type: 'array',
+            items: {
+              oneOf: [{ type: 'string' }, { type: 'object', properties: { api_code: { type: 'string' } } }]
+            }
+          }
+        }
+      },
+      // A cycle through branches written in place and through allOf, which
+      // folds into a new object each time it is reached.
+      Loop: {
+        allOf: [{ $ref: '#/components/schemas/Loop' }],
+        anyOf: [
+          { anyOf: [{ $ref: '#/components/schemas/Loop' }, { properties: { deep: { type: 'integer' } } }] },
+          { $ref: '#/components/schemas/Loop' }
+        ],
+        properties: { next: { $ref: '#/components/schemas/Loop' } }
+      }
+    }
+  }
+} as unknown as OpenApiDocument;
+
+test('a key inside a branch written out in place is found', () => {
+  const doc = locate(INLINE, { operation: 'i' }, 'remove[].api_code', { command: 'x', source: 'live' });
+  assert.equal(doc.schema.type, 'string');
+});
+
+test('a misspelt key is told the keys inside branches written out in place', () => {
+  assert.throws(
+    () => locate(INLINE, { operation: 'i' }, 'remove[].api_cod', { command: 'x', source: 'live' }),
+    (error: unknown) => error instanceof UsageError && /Nearest: remove\[\]\.api_code/.test(error.message)
+  );
+});
+
+test('a cycle through branches written in place and allOf ends, found or not', () => {
+  const loop = {
+    ...INLINE,
+    paths: {
+      '/l': {
+        post: {
+          operationId: 'l',
+          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/Loop' } } } }
+        }
+      }
+    }
+  } as unknown as OpenApiDocument;
+  const found = locate(loop, { operation: 'l' }, 'next.next.deep', { command: 'x', source: 'live' });
+  assert.equal(found.schema.type, 'integer');
+  assert.throws(
+    () => locate(loop, { operation: 'l' }, 'next.nope', { command: 'x', source: 'live' }),
+    (error: unknown) => error instanceof UsageError && /deep/.test(error.message)
+  );
+  render(found, 'text');
+});

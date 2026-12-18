@@ -290,24 +290,41 @@ interface Property {
   readonly additional: boolean;
 }
 
+/**
+ * What a walk through the shapes of a schema has been through, kept apart:
+ * the schemas it read (as folded), and the branches it took (as written in
+ * the document). One set for both would stop at every branch written out in
+ * place, which folds to itself. A branch is a node of the document, the same
+ * object each time it is reached, so a `$ref` that leads back is taken once
+ * and the walk ends, even through an `allOf` that folds anew each time.
+ */
+interface Visited {
+  readonly schemas: Set<Node>;
+  readonly branches: Set<Node>;
+}
+
+function visited(): Visited {
+  return { schemas: new Set(), branches: new Set() };
+}
+
 /** A property as the object declares it, or as any of the shapes it may take (oneOf, anyOf) does. */
 function propertyOf(
   document: OpenApiDocument,
   folded: Folded,
   name: string,
-  seen: Set<Node> = new Set()
+  seen: Visited = visited()
 ): Property | undefined {
   const schema = folded.schema;
-  if (seen.has(schema)) return undefined;
-  seen.add(schema);
+  if (seen.schemas.has(schema)) return undefined;
+  seen.schemas.add(schema);
   const properties = isRecord(schema.properties) ? schema.properties : {};
   if (Object.hasOwn(properties, name) && isRecord(properties[name])) {
     const required = Array.isArray(schema.required) && schema.required.includes(name);
     return { schema: properties[name] as Node, required, additional: false };
   }
   const shapes = variantsOf(schema).flatMap((variant) => {
-    if (seen.has(variant)) return [];
-    seen.add(variant);
+    if (seen.branches.has(variant)) return [];
+    seen.branches.add(variant);
     const found = propertyOf(document, fold(document, variant), name, seen);
     return found ? [found] : [];
   });
@@ -372,13 +389,13 @@ function variantsOf(schema: Node): Node[] {
 }
 
 /** The keys one level down, as their names: what a typo is compared against. */
-function siblingNames(document: OpenApiDocument, folded: Folded, seen: Set<Node> = new Set()): string[] {
-  if (seen.has(folded.schema)) return [];
-  seen.add(folded.schema);
+function siblingNames(document: OpenApiDocument, folded: Folded, seen: Visited = visited()): string[] {
+  if (seen.schemas.has(folded.schema)) return [];
+  seen.schemas.add(folded.schema);
   const names = new Set(Object.keys(isRecord(folded.schema.properties) ? folded.schema.properties : {}));
   for (const variant of variantsOf(folded.schema)) {
-    if (seen.has(variant)) continue;
-    seen.add(variant);
+    if (seen.branches.has(variant)) continue;
+    seen.branches.add(variant);
     for (const name of siblingNames(document, fold(document, variant), seen)) names.add(name);
   }
   return [...names];
