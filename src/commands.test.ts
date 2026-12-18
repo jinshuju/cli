@@ -3272,6 +3272,51 @@ test('form setting edit uploads nothing when --json already picks an icon, and s
   assert.match(refused.stderr, /uploaded package.json as icon_attachment_id ws_2, but saving the settings failed/);
 });
 
+test('form user-setting get and edit address the caller’s own settings of the form, sending only the keys given', async () => {
+  const mock = createMockClient();
+  const run = (args: string[]) => cli(['form', 'user-setting', ...args], { env: WRITE_ENV, client: mock.client });
+
+  await run(['get', 'Kp7mQ2']);
+  await run(['show', 'Kp7mQ2']);
+  await run(['edit', 'Kp7mQ2', '--json', '{"weixin_notification":true}']);
+  await run(['update', 'Kp7mQ2', '--json', '{"email_notification":false,"favored":true}']);
+  const noJson = await run(['edit', 'Kp7mQ2']);
+  const notObject = await run(['edit', 'Kp7mQ2', '--json', '[{"weixin_notification":true}]']);
+  const notBoolean = await run(['edit', 'Kp7mQ2', '--json', '{"weixin_notification":"on"}']);
+
+  assert.deepEqual(
+    mock.requests.map((request) => `${request.method} ${request.path}`),
+    [
+      'GET /api/v1/forms/Kp7mQ2/user_form_setting',
+      'GET /api/v1/forms/Kp7mQ2/user_form_setting',
+      'PATCH /api/v1/forms/Kp7mQ2/user_form_setting',
+      'PATCH /api/v1/forms/Kp7mQ2/user_form_setting'
+    ]
+  );
+  assert.deepEqual(
+    mock.requests.slice(2).map((request) => request.body),
+    [{ weixin_notification: true }, { email_notification: false, favored: true }]
+  );
+  assert.match(noJson.stderr, /--json <json\|@file\|-> is required/);
+  assert.match(notObject.stderr, /--json must be a JSON object/);
+  assert.match(notBoolean.stderr, /\/weixin_notification: must be boolean/);
+  for (const result of [noJson, notObject, notBoolean]) assert.equal(result.exitCode, 2);
+});
+
+test('notification help sends a reminder to yourself to form user-setting edit, which no rule is', async () => {
+  const resource = await cli(['notification', '--help'], { env: WRITE_ENV });
+  const create = await cli(['notification', 'create', '--help'], { env: WRITE_ENV });
+
+  assert.match(
+    resource.stdout,
+    /Being reminded yourself, by WeChat or email, .* is not a rule: .*`form user-setting edit`/
+  );
+  assert.match(
+    create.stdout,
+    /WEIXIN_ONETIME reaches the submitters who subscribed .* never you: .*`form user-setting edit`/
+  );
+});
+
 test('form redirect-rule get reads the rules, and edit sends them as redirect_rules of a form update', async () => {
   const mock = createMockClient();
   const rules = {

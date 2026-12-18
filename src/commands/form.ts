@@ -787,7 +787,7 @@ export const FORM: readonly Command[] = [
     description:
       'What happens after submitting, when the form takes entries, its access policy and WeChat limits, the ' +
       'card a link to it shows when shared in WeChat (weixin_share) and its data push. `form get` carries ' +
-      'most of them under setting as well.',
+      'most of them under setting as well. Your own reminders of its new entries are `form user-setting get`.',
     args: [{ name: 'form', required: true, description: 'Form token' }],
     request: (input) => call('getFormSetting', { path: { form_token: input.args.form } }),
     examples: ['jinshuju form setting get Kp7mQ2']
@@ -842,6 +842,43 @@ export const FORM: readonly Command[] = [
       'jinshuju form setting edit Kp7mQ2 --json \'{"weixin_share":{"title":"2026 年会报名","description":"点开填写，三分钟搞定"}}\'',
       'jinshuju form setting edit Kp7mQ2 --json \'{"weixin_share":{"predefined_icon":3}}\'',
       'jinshuju form setting edit Kp7mQ2 --share-icon ./logo.png'
+    ]
+  },
+  {
+    path: ['form', 'user-setting', 'get'],
+    summary: 'Show your own settings of a form: whether WeChat and email remind you of its new entries',
+    description:
+      "These are the caller's own settings, not the form's notification rules (`notification list`); any " +
+      'role on the form has them. While weixin_bind is false, WeChat is not linked and the WeChat reminders ' +
+      'cannot be turned on; page_url is the page where you link WeChat or an email. An account access ' +
+      'token is refused: these settings belong to a person.',
+    args: [{ name: 'form', required: true, description: 'Form token' }],
+    request: (input) => call('getUserFormSetting', { path: { form_token: input.args.form } }),
+    examples: ['jinshuju form user-setting get Kp7mQ2']
+  },
+  {
+    path: ['form', 'user-setting', 'edit'],
+    summary: 'Turn your own reminders of a form on or off: WeChat or email when an entry comes in',
+    description:
+      'Only the keys given change, and only for you: weixin_notification and email_notification remind ' +
+      'you of new entries, weixin_payment_notification of successful payments, favored puts the form in ' +
+      'your favorites, and view_token is the view its data page opens on for you (`view list --form`). ' +
+      'Turning on a WeChat reminder needs WeChat linked (weixin_bind), and the email reminder an email ' +
+      'on the account; otherwise it is refused with 400, which does not say where to link one: give the ' +
+      'person page_url from `form user-setting get`, then run it again once they have. ' +
+      "Turning a reminder on needs the right to read the form's data, or it is refused with 403; turning " +
+      'one off does not. Reminders cover only the entries you may see, and skip your own submissions. ' +
+      'An account access token is refused: these settings belong to a person.',
+    args: [{ name: 'form', required: true, description: 'Form token' }],
+    options: [JSON_OPTION],
+    request: (input) => {
+      const body = payload(input);
+      if (!isRecord(body)) throw new UsageError('--json must be a JSON object');
+      return call('updateUserFormSetting', { path: { form_token: input.args.form }, body });
+    },
+    examples: [
+      'jinshuju form user-setting edit Kp7mQ2 --json \'{"weixin_notification":true}\'',
+      'jinshuju form user-setting edit Kp7mQ2 --json \'{"email_notification":false}\''
     ]
   },
   {
