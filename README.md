@@ -237,6 +237,8 @@ jinshuju form redirect-rule edit Kp7mQ2 --json @redirect-rules.json   # where a 
 jinshuju form cooperator add Kp7mQ2 --user 6512a1c2d3e4f5a6b7c8d9d3 --role data_viewer   # account members; no invitation is sent
 jinshuju form cooperator update Kp7mQ2 6512a1c2d3e4f5a6b7c8d9d3 --role data_maintainer   # user_id from form cooperator list
 jinshuju form cooperator remove Kp7mQ2 6512a1c2d3e4f5a6b7c8d9d3 --yes
+jinshuju form cooperator link create Kp7mQ2 --role data_maintainer   # an invite link for people outside the account, answered in url
+jinshuju form cooperator link delete Kp7mQ2 Lk3pQ9xZ --yes   # whoever joined stays a cooperator
 jinshuju form result-share create Kp7mQ2 --fields field_2,field_3 --stats field_3     # a link to the results, answered in url
 jinshuju table create --json @table.json --folder Nf7mDC
 jinshuju table edit Vn4xR8 --json '{"name":"2026 ledger"}'

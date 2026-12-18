@@ -3479,6 +3479,76 @@ test('form cooperator remove wants --yes before it removes the user', async () =
   );
 });
 
+test('form cooperator link list reads the invite links of a form, or of a table by its token', async () => {
+  const mock = createMockClient();
+
+  await cli(['form', 'cooperator', 'link', 'list', 'Kp7mQ2'], { env: WRITE_ENV, client: mock.client });
+  await cli(['form', 'cooperator', 'link', 'ls', 'Vn4xR8'], { env: WRITE_ENV, client: mock.client });
+
+  assert.deepEqual(
+    mock.requests.map((request) => `${request.method} ${request.path}`),
+    ['GET /api/v1/forms/Kp7mQ2/cooperator_links', 'GET /api/v1/forms/Vn4xR8/cooperator_links']
+  );
+});
+
+test('form cooperator link create sends --role, and --user-role only when it is given', async () => {
+  const mock = createMockClient();
+  const run = (args: string[]) =>
+    cli(['form', 'cooperator', 'link', 'create', 'Kp7mQ2', ...args], { env: WRITE_ENV, client: mock.client });
+
+  await run(['--role', 'data_maintainer']);
+  await run(['--role', 'manager', '--user-role', 'worker']);
+  await cli(['form', 'cooperator', 'link', 'add', 'Kp7mQ2', '--role', 'data_viewer'], {
+    env: WRITE_ENV,
+    client: mock.client
+  });
+  const noRole = await run([]);
+  const badRole = await run(['--role', 'owner']);
+  const badUserRole = await run(['--role', 'manager', '--user-role', 'owner']);
+
+  assert.equal(mock.requests.length, 3);
+  for (const request of mock.requests) {
+    assert.equal(request.method, 'POST');
+    assert.equal(request.path, '/api/v1/forms/Kp7mQ2/cooperator_links');
+  }
+  assert.deepEqual(
+    mock.requests.map((request) => request.body),
+    [{ role: 'data_maintainer' }, { role: 'manager', user_role: 'worker' }, { role: 'data_viewer' }]
+  );
+  assert.ok(!Object.hasOwn(mock.requests[0].body as object, 'user_role'));
+  assert.match(noRole.stderr, /--role is required/);
+  assert.match(badRole.stderr, /--role must be one of manager, data_maintainer, data_viewer/);
+  assert.match(badUserRole.stderr, /--user-role must be one of external, admin, worker, outworker/);
+  for (const result of [noRole, badRole, badUserRole]) assert.equal(result.exitCode, 2);
+});
+
+test('form cooperator link delete wants --yes before it closes the link', async () => {
+  const mock = createMockClient();
+  const run = (verb: string, args: string[]) =>
+    cli(['form', 'cooperator', 'link', verb, 'Kp7mQ2', 'Lk3pQ9xZ', ...args], { env: WRITE_ENV, client: mock.client });
+
+  const unconfirmed = await run('delete', []);
+  assert.equal(unconfirmed.exitCode, 2);
+  assert.match(
+    unconfirmed.stderr,
+    /Closing invite link Lk3pQ9xZ of Kp7mQ2 stops anyone joining through it; pass --yes/
+  );
+  assert.equal(mock.requests.length, 0);
+
+  await run('delete', ['--yes']);
+  await run('remove', ['--yes']);
+  assert.deepEqual(
+    mock.requests.map((request) => `${request.method} ${request.path}`),
+    ['DELETE /api/v1/forms/Kp7mQ2/cooperator_links/Lk3pQ9xZ', 'DELETE /api/v1/forms/Kp7mQ2/cooperator_links/Lk3pQ9xZ']
+  );
+});
+
+test('table --help says where a table’s cooperators and invite links are', async () => {
+  const help = await cli(['table', '--help'], { env: WRITE_ENV });
+
+  assert.match(help.stdout, /`form cooperator …` and `form cooperator link …`, given the table’s token/);
+});
+
 test('opensearch edit --header uploads an image to the query and sets it as the header', async () => {
   const mock = uploadingClient({ '/api/v1/form_image_attachments': { attachment_id: 'os_1' } });
 

@@ -392,6 +392,12 @@ const COOPERATOR_ARG = {
   description: "The cooperator's user_id, from `form cooperator list`"
 } as const;
 
+const COOPERATOR_LINK_ARG = {
+  name: 'link',
+  required: true,
+  description: "The link's token, from `form cooperator link list`"
+} as const;
+
 /** A result share's body: `--json`, with the flags that were given laid over it. */
 function resultShareBody(input: CommandInput): Record<string, unknown> {
   const json = input.options.json;
@@ -1108,7 +1114,8 @@ export const FORM: readonly Command[] = [
       "As adding team members on the form's cooperation page does; no invitation is sent. Only active " +
       'members of the account can be added, by the id `account member list` shows. One deactivated, ' +
       'outside the account or a cooperator already (through a folder too) adds nobody, and so does ' +
-      'needing more seats than the form has left outside the Enterprise plans. A table token adds ' +
+      'needing more seats than the form has left outside the Enterprise plans. Someone outside the ' +
+      'account joins through an invite link instead: `form cooperator link create`. A table token adds ' +
       'cooperators to the table, which has only the manager and data_viewer roles.',
     args: [{ name: 'form', required: true, description: 'Form token, or a table token' }],
     options: [
@@ -1187,5 +1194,77 @@ export const FORM: readonly Command[] = [
       return call('deleteFormCooperator', { path: { form_token: input.args.form, user_id: input.args.user } });
     },
     examples: ['jinshuju form cooperator remove Kp7mQ2 6512a1c2d3e4f5a6b7c8d9d3 --yes']
+  },
+  {
+    path: ['form', 'cooperator', 'link', 'list'],
+    summary: "List a form's invite links, each with the role whoever joins through it gets",
+    description:
+      "As the link invitation on the form's cooperation page shows them: whoever opens a link and accepts " +
+      'joins the form as a cooperator with its role. role is null for a custom role picked on that page. ' +
+      'A link whose user_role is not external is listed only to an owner or admin of the account, and ' +
+      "never to an OAuth session. A table's token lists a table's links the same way; a table has only " +
+      'the manager and data_viewer roles.',
+    args: [{ name: 'form', required: true, description: 'Form token, or a table token' }],
+    request: (input) => call('listFormCooperatorLinks', { path: { form_token: input.args.form } }),
+    examples: ['jinshuju form cooperator link list Kp7mQ2']
+  },
+  {
+    path: ['form', 'cooperator', 'link', 'create'],
+    summary: 'Get an invite link that adds whoever accepts it to a form with one role',
+    description:
+      "As picking a role in the link invitation on the form's cooperation page does: answers the link the " +
+      'form already has for this role and user_role, and creates one only when there is none. Share its ' +
+      'url: anyone who opens it and accepts joins the form with the role, inside the account or not, until ' +
+      '`form cooperator link delete` closes it; links do not expire. A --user-role other than external ' +
+      'takes an owner or admin of an Enterprise account, and is refused to an OAuth session. A table token ' +
+      'gives a link to the table, which has only the manager and data_viewer roles.',
+    args: [{ name: 'form', required: true, description: 'Form token, or a table token' }],
+    options: [
+      {
+        name: '--role',
+        type: 'string',
+        choices: bodyChoices('createFormCooperatorLink', 'role'),
+        placeholder: '<role>',
+        description:
+          'manager administers the form, data_maintainer adds, edits, deletes and exports entries, ' +
+          'data_viewer reads and exports them'
+      },
+      {
+        name: '--user-role',
+        type: 'string',
+        choices: bodyChoices('createFormCooperatorLink', 'user_role'),
+        placeholder: '<user-role>',
+        description:
+          'What someone from outside an Enterprise account becomes on joining: an outside cooperator ' +
+          '(external, when left out), or a member of the account with this account role'
+      }
+    ],
+    request: (input) =>
+      call('createFormCooperatorLink', {
+        path: { form_token: input.args.form },
+        body: given({ role: requiredOption(input, 'role'), user_role: input.options.user_role })
+      }),
+    examples: [
+      'jinshuju form cooperator link create Kp7mQ2 --role data_maintainer',
+      'jinshuju form cooperator link create Vn4xR8 --role data_viewer'
+    ]
+  },
+  {
+    path: ['form', 'cooperator', 'link', 'delete'],
+    summary: "Close a form's invite link",
+    description:
+      'Opening the link no longer joins the form. Whoever joined through it stays a cooperator; ' +
+      '`form cooperator remove` takes them off.',
+    args: [{ name: 'form', required: true, description: 'Form token, or a table token' }, COOPERATOR_LINK_ARG],
+    options: [{ ...YES_OPTION, description: 'Confirm closing the link' }],
+    request: (input) => {
+      confirmed(
+        input,
+        `Closing invite link ${input.args.link} of ${input.args.form}`,
+        'stops anyone joining through it'
+      );
+      return call('deleteFormCooperatorLink', { path: { form_token: input.args.form, token: input.args.link } });
+    },
+    examples: ['jinshuju form cooperator link delete Kp7mQ2 Lk3pQ9xZ --yes']
   }
 ];
