@@ -20140,6 +20140,7 @@ components:
             - field_api_code
             - field_label
             - fuzzy
+            - sms_verification
             properties:
               field_api_code:
                 type: string
@@ -20149,6 +20150,9 @@ components:
               fuzzy:
                 type: boolean
                 description: Matches rows whose value contains what the visitor gives, rather than equals it
+              sms_verification:
+                type: boolean
+                description: The visitor confirms this mobile with an SMS code before any row is returned
     ArtifactDataSourceListResponse:
       type: object
       required:
