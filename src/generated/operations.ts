@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-18';
+export const SPEC_DATE: string | undefined = '2026-12-19';
 
 export type OperationId =
   | 'aggregateEntries'
