@@ -53,6 +53,16 @@ export const CHECKIN: readonly Command[] = [
   },
   {
     path: ['checkin', 'create'],
+    body: {
+      cases: [{ target: { operation: 'createCheckinCampaign' } }],
+      given: {
+        form_token: 'flag --form',
+        checkin_field_api_code: 'flag --check-in-field',
+        display_field_api_code: 'flag --display-field',
+        enable_checkin_code: 'flag --no-check-in-code',
+        checkin_field_required_unique: 'flag --unique-check-in-field'
+      }
+    },
     summary: 'Turn on check-in for a form',
     description:
       'Registrants check in with the field given by --check-in-field, the first mobile field when left out. ' +
@@ -97,6 +107,13 @@ export const CHECKIN: readonly Command[] = [
   },
   {
     path: ['checkin', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateCheckinCampaign' } }],
+      given: {
+        display_field_api_code: 'flag --display-field',
+        enabled: 'flag --enable or --disable'
+      }
+    },
     summary: 'Edit a check-in campaign, or pause and resume it',
     description:
       'Only what is named changes. date_settings in --json replaces the times as a whole; an empty list lifts the limit.',

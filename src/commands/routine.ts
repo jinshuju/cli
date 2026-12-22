@@ -308,6 +308,14 @@ export const ROUTINE: readonly Command[] = [
   },
   {
     path: ['routine', 'create'],
+    body: {
+      cases: [{ target: { operation: 'createRoutine' } }],
+      given: {
+        objects: 'flag --object',
+        trigger_kind: 'flag --schedule',
+        schedule: 'flag --schedule'
+      }
+    },
     summary: 'Create a routine; it is active at once',
     description:
       'The flags cover a scheduled routine in one command; an event trigger and its conditions go in --json, ' +
@@ -331,6 +339,14 @@ export const ROUTINE: readonly Command[] = [
   },
   {
     path: ['routine', 'update'],
+    body: {
+      cases: [{ target: { operation: 'updateRoutine' } }],
+      given: {
+        objects: 'flag --object',
+        trigger_kind: 'flag --schedule',
+        schedule: 'flag --schedule'
+      }
+    },
     summary: 'Change a routine: name, description, instruction, objects or trigger',
     description:
       'Only what is named changes. --object replaces the whole list. Moving to a schedule is --schedule; ' +

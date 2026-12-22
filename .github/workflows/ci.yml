@@ -70,9 +70,16 @@ jobs:
           test -x "${prefix}/bin/jinshuju"
           test -x "${prefix}/bin/jsj"
           test -f "${prefix}/lib/node_modules/@jinshuju/cli/dist/cli-bin.js"
+          # What --help <key> reads: the yaml parser copied in at build time,
+          # and the spec as JSON for when the API cannot be asked.
+          test -f "${prefix}/lib/node_modules/@jinshuju/cli/dist/vendor/yaml/index.js"
+          test -f "${prefix}/lib/node_modules/@jinshuju/cli/dist/spec/openapi.json"
 
           "${prefix}/bin/jinshuju" --help
           "${prefix}/bin/jsj" --help
+          # A port nothing listens on: the API cannot be asked, so the bundled spec answers.
+          "${prefix}/bin/jinshuju" form edit --help setting --host http://127.0.0.1:1 --config "$(mktemp -d)/config.json" \
+            | grep -q '^source: bundled copy from '
 
       # npm rewrites the manifest at publish time, and `npm pack` does not: a bin
       # path it silently drops here still works in the packed tarball, so the

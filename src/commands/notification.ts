@@ -87,6 +87,15 @@ export const NOTIFICATION: readonly Command[] = [
   },
   {
     path: ['notification', 'create'],
+    body: {
+      cases: [{ target: { operation: 'createNotificationRule' } }],
+      given: {
+        trigger_scope: 'flag --trigger',
+        sms_template_id: 'flag --template-id',
+        placeholder_keys: 'flag --placeholder',
+        enabled: 'flag --disable'
+      }
+    },
     summary: 'Create a notification rule',
     description:
       'The rule is on once created and sends for the entries that match it from then on; --disable saves it off. ' +
@@ -132,6 +141,15 @@ export const NOTIFICATION: readonly Command[] = [
   },
   {
     path: ['notification', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateNotificationRule' } }],
+      given: {
+        trigger_scope: 'flag --trigger',
+        sms_template_id: 'flag --template-id',
+        placeholder_keys: 'flag --placeholder',
+        enabled: 'flag --enable or --disable'
+      }
+    },
     summary: 'Edit a notification rule, or turn it off and on',
     description: 'Only what is named changes. The approach cannot be changed; create another rule instead.',
     args: [RULE_ARG],

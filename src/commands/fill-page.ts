@@ -22,9 +22,9 @@ const PAGE_ARG: ArgSpec = {
   description: 'The fill link as shared, e.g. https://example.jinshuju.net/v/aB3dE9, or just its path: v/aB3dE9'
 };
 
-/** The page's or the submit's request for a fill link, or for the `f/…` / `v/…` / `pf/…` path of one. */
-function fillPage(input: CommandInput, what: 'page' | 'submit', parts: CallParts = {}): HttpRequest {
-  const page = input.args.page.trim();
+/** The kind of fill page a link is and its token, or a UsageError saying it is not one. */
+function routeOf(link: string): { kind: (typeof ROUTES)[string]; token: string } {
+  const page = link.trim();
   let path = page;
   if (/^https?:\/\//i.test(page)) {
     try {
@@ -38,7 +38,23 @@ function fillPage(input: CommandInput, what: 'page' | 'submit', parts: CallParts
   if (!kind || !token) {
     throw new UsageError(`Not a fill link: ${page}. A fill link ends in /f/<token>, /v/<token> or /pf/<token>.`);
   }
+  return { kind, token };
+}
+
+/** The page's or the submit's request for a fill link, or for the `f/…` / `v/…` / `pf/…` path of one. */
+function fillPage(input: CommandInput, what: 'page' | 'submit', parts: CallParts = {}): HttpRequest {
+  const { kind, token } = routeOf(input.args.page);
   return call(kind[what], { ...parts, path: { [kind.token]: token } });
+}
+
+/** What `fill-page submit` sends to for a link, as fillPage picks it; nothing for a link that is not one. */
+function submitTarget(args: Readonly<Record<string, string | undefined>>) {
+  if (args.page === undefined) return undefined;
+  try {
+    return { operation: routeOf(args.page).kind.submit, at: 'entry' };
+  } catch {
+    return undefined;
+  }
 }
 
 export const FILL_PAGE: readonly Command[] = [
@@ -58,6 +74,7 @@ export const FILL_PAGE: readonly Command[] = [
   },
   {
     path: ['fill-page', 'submit'],
+    body: { cases: [{ target: { operation: 'createFillFormEntry', at: 'entry' } }], pick: submitTarget },
     summary: 'Submit an entry through a fill page',
     description:
       'Submits as you, the way the page’s submit button does: only the fields the page shows are taken, the ' +
