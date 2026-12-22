@@ -348,8 +348,8 @@ A fill link — `…/f/<token>` for a form, `…/v/<token>` for a table's form v
 the link fills it in a browser:
 
 ```bash
-jinshuju fill get https://acme.jinshuju.net/v/aB3dE9                          # what it asks for, and whether you can submit
-jinshuju fill submit https://acme.jinshuju.net/v/aB3dE9 --json '{"field_1":"Ada"}'
+jinshuju fill-page get https://acme.jinshuju.net/v/aB3dE9                     # what it asks for, and whether you can submit
+jinshuju fill-page submit https://acme.jinshuju.net/v/aB3dE9 --json '{"field_1":"Ada"}'
 ```
 
 No role on the form is needed, and only what the page shows its fillers comes

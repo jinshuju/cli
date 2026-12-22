@@ -41,9 +41,9 @@ function fillPage(input: CommandInput, what: 'page' | 'submit', parts: CallParts
   return call(kind[what], { ...parts, path: { [kind.token]: token } });
 }
 
-export const FILL: readonly Command[] = [
+export const FILL_PAGE: readonly Command[] = [
   {
-    path: ['fill', 'get'],
+    path: ['fill-page', 'get'],
     summary: 'Show what a fill page asks for, and whether you can submit to it',
     description:
       'Reads the page as anyone with its link would: no role on the form or table is needed, and only what ' +
@@ -54,15 +54,15 @@ export const FILL: readonly Command[] = [
       'filled in, which a submission keeps whatever it says.',
     args: [PAGE_ARG],
     request: (input) => fillPage(input, 'page'),
-    examples: ['jinshuju fill get https://example.jinshuju.net/v/aB3dE9', 'jinshuju fill get f/Kp7mQ2']
+    examples: ['jinshuju fill-page get https://example.jinshuju.net/v/aB3dE9', 'jinshuju fill-page get f/Kp7mQ2']
   },
   {
-    path: ['fill', 'submit'],
+    path: ['fill-page', 'submit'],
     summary: 'Submit an entry through a fill page',
     description:
       'Submits as you, the way the page’s submit button does: only the fields the page shows are taken, the ' +
       'page’s required set applies, and the entry is recorded as yours. The payload is keyed by field ' +
-      'api_code, as `fill get` lists them.',
+      'api_code, as `fill-page get` lists them.',
     args: [PAGE_ARG],
     options: [
       JSON_OPTION,
@@ -71,7 +71,7 @@ export const FILL: readonly Command[] = [
     payload: [
       '{ "field_1": "张三", "field_2": "Abc1" }',
       '',
-      'Each type takes a value of its own shape — a choice by its code, as `fill get` lists them —',
+      'Each type takes a value of its own shape — a choice by its code, as `fill-page get` lists them —',
       'and `jinshuju field types <Type>` shows it under `value`.'
     ],
     request: (input) => {
@@ -81,6 +81,6 @@ export const FILL: readonly Command[] = [
       if (input.options.password !== undefined) body.password = input.options.password;
       return fillPage(input, 'submit', { body });
     },
-    examples: ['jinshuju fill submit https://example.jinshuju.net/v/aB3dE9 --json \'{"field_1":"张三"}\'']
+    examples: ['jinshuju fill-page submit https://example.jinshuju.net/v/aB3dE9 --json \'{"field_1":"张三"}\'']
   }
 ];
