@@ -5249,13 +5249,13 @@ test('help mentions jsj, the exit codes, and what a resource does not have', asy
   assert.doesNotMatch(filter.stdout, /Operators:[^.]*\bmatch\b/);
 });
 
-test('fill get reads the page a fill link points at, from the link as shared or its path', async () => {
+test('fill-page get reads the page a fill link points at, from the link as shared or its path', async () => {
   const mock = createMockClient();
   const runtime = { env: { JINSHUJU_ACCESS_TOKEN: 'tok' }, client: mock.client };
 
-  await cli(['fill', 'get', 'https://acme.jinshuju.net/v/aB3dE9?x_field_1=1'], runtime);
-  await cli(['fill', 'get', 'f/Kp7mQ2'], runtime);
-  await cli(['fill', 'get', 'https://acme.jsj.top/pf/Xy7Kp2'], runtime);
+  await cli(['fill-page', 'get', 'https://acme.jinshuju.net/v/aB3dE9?x_field_1=1'], runtime);
+  await cli(['fill-page', 'get', 'f/Kp7mQ2'], runtime);
+  await cli(['fill-page', 'get', 'https://acme.jsj.top/pf/Xy7Kp2'], runtime);
 
   assert.deepEqual(
     mock.requests.map((request) => `${request.method} ${url(request)}`),
@@ -5263,9 +5263,9 @@ test('fill get reads the page a fill link points at, from the link as shared or 
   );
 });
 
-test('fill refuses a link that is not a fill page, before sending anything', async () => {
+test('fill-page refuses a link that is not a fill page, before sending anything', async () => {
   const mock = createMockClient();
-  const result = await cli(['fill', 'get', 'https://acme.jinshuju.net/forms/Kp7mQ2/entries'], {
+  const result = await cli(['fill-page', 'get', 'https://acme.jinshuju.net/forms/Kp7mQ2/entries'], {
     env: { JINSHUJU_ACCESS_TOKEN: 'tok' },
     client: mock.client
   });
@@ -5275,9 +5275,9 @@ test('fill refuses a link that is not a fill page, before sending anything', asy
   assert.equal(mock.requests.length, 0);
 });
 
-test('fill submit posts the entry and the access password to the page it names', async () => {
+test('fill-page submit posts the entry and the access password to the page it names', async () => {
   const mock = createMockClient();
-  await cli(['fill', 'submit', 'v/aB3dE9', '--json', '{"field_1":"张三"}', '--password', '1234'], {
+  await cli(['fill-page', 'submit', 'v/aB3dE9', '--json', '{"field_1":"张三"}', '--password', '1234'], {
     env: { JINSHUJU_ACCESS_TOKEN: 'tok' },
     client: mock.client
   });
@@ -5287,9 +5287,9 @@ test('fill submit posts the entry and the access password to the page it names',
   assert.deepEqual(mock.requests[0]?.body, { entry: { field_1: '张三' }, password: '1234' });
 });
 
-test('fill submit without --json is a usage error', async () => {
+test('fill-page submit without --json is a usage error', async () => {
   const mock = createMockClient();
-  const result = await cli(['fill', 'submit', 'v/aB3dE9'], {
+  const result = await cli(['fill-page', 'submit', 'v/aB3dE9'], {
     env: { JINSHUJU_ACCESS_TOKEN: 'tok' },
     client: mock.client
   });
@@ -5298,15 +5298,32 @@ test('fill submit without --json is a usage error', async () => {
   assert.equal(mock.requests.length, 0);
 });
 
-test('fill submit posts through a pseudo form link to its own page', async () => {
+test('fill-page submit posts through a pseudo form link to its own page', async () => {
   const mock = createMockClient();
-  await cli(['fill', 'submit', 'pf/Xy7Kp2', '--json', '{"field_3":18}'], {
+  await cli(['fill-page', 'submit', 'pf/Xy7Kp2', '--json', '{"field_3":18}'], {
     env: { JINSHUJU_ACCESS_TOKEN: 'tok' },
     client: mock.client
   });
 
   assert.equal(url(mock.requests[0]), '/api/v1/fill/pf/Xy7Kp2/entries');
   assert.deepEqual(mock.requests[0]?.body, { entry: { field_3: 18 } });
+});
+
+test('fill still runs as fill-page, and help lists only fill-page', async () => {
+  const mock = createMockClient();
+  const runtime = { env: { JINSHUJU_ACCESS_TOKEN: 'tok' }, client: mock.client };
+  await cli(['fill', 'get', 'f/Kp7mQ2'], runtime);
+  await cli(['fill', 'submit', 'f/Kp7mQ2', '--json', '{"field_1":"张三"}'], runtime);
+
+  assert.deepEqual(
+    mock.requests.map((request) => `${request.method} ${url(request)}`),
+    ['GET /api/v1/fill/f/Kp7mQ2', 'POST /api/v1/fill/f/Kp7mQ2/entries']
+  );
+
+  const old = await cli(['fill', '--help'], { env: {} });
+  assert.equal(old.stdout, (await cli(['fill-page', '--help'], { env: {} })).stdout);
+  assert.match(old.stdout, /fill-page submit/);
+  assert.doesNotMatch((await cli(['--help'], { env: {} })).stdout, /^ {2}fill /m);
 });
 
 // --- pseudo-form -------------------------------------------------------------

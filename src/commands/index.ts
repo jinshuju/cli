@@ -16,7 +16,7 @@ import { DATA_ENHANCEMENT, DATA_ENHANCEMENT_NOTE } from './data-enhancement.js';
 import { EMAIL } from './email.js';
 import { ENTRY } from './entry.js';
 import { FIELD } from './field.js';
-import { FILL } from './fill.js';
+import { FILL_PAGE } from './fill-page.js';
 import { FOLDER } from './folder.js';
 import { FORM } from './form.js';
 import { LOCAL } from './local.js';
@@ -103,7 +103,7 @@ export const RESOURCES: readonly Resource[] = [
     ].join('\n')
   },
   {
-    name: 'fill',
+    name: 'fill-page',
     summary: 'Fill in a form through its fill link',
     note:
       'For a form or a table’s form view you were sent a link to, rather than one you manage. ' +
@@ -145,13 +145,22 @@ export const COMMANDS: readonly Command[] = [
   ...NOTIFICATION,
   ...ROUTINE,
   ...CHECKIN,
-  ...FILL,
+  ...FILL_PAGE,
   ...TRADE,
   ...SMS,
   ...EMAIL,
   ...MESSAGE,
   ...ARTIFACT
 ];
+
+/** Resources that had another name. The old one still works, for scripts that use it; help shows only the new one. */
+const RENAMED_RESOURCES: ReadonlyMap<string, string> = new Map([['fill', 'fill-page']]);
+
+/** The words with a resource's old name replaced by its current one. */
+export function withCurrentResource(words: readonly string[]): readonly string[] {
+  const current = RENAMED_RESOURCES.get(words[0] as string);
+  return current ? [current, ...words.slice(1)] : words;
+}
 
 /**
  * Words that name the same verb. Some resources delete and others remove, some

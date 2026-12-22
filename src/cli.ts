@@ -1,5 +1,5 @@
 import { argumentFlags, bindArgs, bindOptions, leadingWords, placedArgs, readStdin, splitArgs } from './args.js';
-import { findCommand, type Command } from './commands/index.js';
+import { findCommand, withCurrentResource, type Command } from './commands/index.js';
 import { defaultConfigPath, loadConfig } from './config.js';
 import { helpFor, rootHelp } from './help.js';
 import { HttpError, JinshujuHttpClient, type HttpClient, type HttpRequest } from './http.js';
@@ -18,9 +18,10 @@ export async function runCli(args: string[] = [], runtime: CliRuntime = {}): Pro
   // The command has to be found before the line can be split, because only it
   // says which flags take a value. Its own words come first and hold no flags,
   // so they are readable without knowing anything.
-  const command = findCommand(leadingWords(args));
+  const command = findCommand(withCurrentResource(leadingWords(args)));
   const specs = [...(command?.options ?? []), ...argumentFlags(command), ...GLOBAL_OPTIONS, ...LOCAL_OPTIONS];
-  const { words, flags } = splitArgs(args, specs);
+  const { words: typed, flags } = splitArgs(args, specs);
+  const words = withCurrentResource(typed);
   const stdin = runtime.stdin ?? readStdin;
 
   if (flags['--version'] || flags['-V']) return ok(VERSION);
