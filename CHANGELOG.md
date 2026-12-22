@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/jinshuju/cli/compare/v0.38.0...v0.39.0) (2026-12-22)
+
+
+### Features
+
+* name the fill link commands after the page, as fill-page get and submit ([2d987d1](https://github.com/jinshuju/cli/commit/2d987d119932b1e00760bce040f9a95baf185c96))
+
 ## [0.38.0](https://github.com/jinshuju/cli/compare/v0.37.0...v0.38.0) (2026-12-18)
 
 
