@@ -10,9 +10,17 @@ import { VERSION } from './version.js';
 
 // Help is rendered from the command table, so every command in it is covered
 // by walking the table rather than by a list kept in step by hand.
+/** Command help and root help never ask the network; only `--help <key>` does. */
+const fetched: string[] = [];
+const watching = (async (url: string | URL) => {
+  fetched.push(String(url));
+  throw new Error('help asked the network');
+}) as typeof fetch;
+
 for (const command of COMMANDS) {
   test(`${command.path.join(' ')} --help describes its arguments and flags`, async () => {
-    const result = await runCli([...command.path, '--help']);
+    const result = await runCli([...command.path, '--help'], { fetch: watching });
+    assert.deepEqual(fetched, [], `${command.path.join(' ')} --help asked the network`);
     assert.equal(result.exitCode, 0);
     assert.match(result.stdout, new RegExp(`Usage: jinshuju ${command.path.join(' ')}`));
     assert.match(result.stdout, /Global Options:/);
@@ -40,7 +48,8 @@ test('a command lists its own flags apart from the global ones', async () => {
 
 test('every help opens with the version, piped or not', async () => {
   for (const args of [[], ['--help'], ['entry', '--help'], ['entry', 'list', '--help']]) {
-    const { stdout } = await runCli(args);
+    const { stdout } = await runCli(args, { fetch: watching });
+    assert.deepEqual(fetched, [], `jinshuju ${args.join(' ')} asked the network`);
     assert.ok(
       stdout.startsWith(`jinshuju v${VERSION}\n\n`),
       `jinshuju ${args.join(' ')} does not open with the version`
@@ -207,4 +216,14 @@ test('--version reports the version the package was published as', async () => {
 
   assert.equal(result.exitCode, 0);
   assert.equal(result.stdout.trim(), pkg.version);
+});
+
+test('a command that takes JSON lists its top-level keys in help, and how to ask about one', async () => {
+  const { stdout } = await runCli(['form', 'edit', '--help'], { fetch: watching });
+  const payload = stdout.split('Payload:\n')[1] ?? '';
+  assert.match(payload, /^  Keys: .*\bsetting\b.*\bexam_setting\b/m);
+  assert.match(payload, /`jinshuju form edit --help <key>` describes one key/);
+  const entry = await runCli(['entry', 'create', '--help'], { fetch: watching });
+  assert.match(entry.stdout, /Keys: field api_codes/);
+  assert.deepEqual(fetched, []);
 });

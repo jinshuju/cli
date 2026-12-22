@@ -44,6 +44,13 @@ export const PSEUDO_FORM: readonly Command[] = [
   },
   {
     path: ['pseudo-form', 'create'],
+    body: {
+      cases: [
+        { when: ['--batch'], target: { operation: 'createPseudoFormsBatch', at: 'pseudo_forms[]' } },
+        { target: { operation: 'createPseudoForm', at: 'values' } }
+      ],
+      items: { pseudo_forms: ['PseudoFormCreateInput'] }
+    },
     summary: 'Create a pseudo form: a fill link with some fields already filled in',
     description:
       'The answer’s fill_url is the link to hand out; an entry submitted through it keeps the preset values ' +
@@ -76,6 +83,7 @@ export const PSEUDO_FORM: readonly Command[] = [
   },
   {
     path: ['pseudo-form', 'edit'],
+    body: { cases: [{ target: { operation: 'updatePseudoForm', at: 'values' } }] },
     summary: 'Rename a pseudo form or change its preset values',
     description:
       'Only what is named changes: the fields in --json take the new values, a field set to null loses its ' +

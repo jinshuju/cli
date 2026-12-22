@@ -5,27 +5,16 @@ import { existsSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { runCli, type CliRuntime } from './cli.js';
+import { runCli } from './cli.js';
 import { awaitImport } from './commands/entry.js';
 import { HttpError, TransportError, withQuery, type HttpRequest } from './http.js';
 import { unansweredLookups } from './spec.js';
+import { cli, shellWords, tempConfig } from './testing/cli.js';
 import { nonconformities } from './testing/conformance.js';
 import { VERSION } from './version.js';
 
 /** What the client would have put on the wire: the path with its query. */
 const url = (request: HttpRequest): string => withQuery(request.path, request.query);
-
-/**
- * A path with no file behind it, so a test never reads the config of whoever is
- * running it. Without this the suite passes or fails by what is in the
- * developer's ~/.jinshuju/config.json, and CI — which has none — would never
- * show it.
- */
-const NO_CONFIG = join(mkdtempSync(join(tmpdir(), 'jsj-test-')), 'config.json');
-
-function cli(args: string[], runtime: CliRuntime = {}) {
-  return runCli([...args, '--config', NO_CONFIG], runtime);
-}
 
 /**
  * What the suite sent that openapi.yaml would not take. `call` checks every
@@ -3828,7 +3817,7 @@ test('a global flag may come before the command, as a shell alias makes it', asy
   const env = { JINSHUJU_ACCESS_TOKEN: 'tok' };
 
   // What `alias jsjl='jsj --config <path>'` expands to.
-  const aliased = await runCli(['--config', NO_CONFIG, 'form', 'list'], { env, client: mock.client });
+  const aliased = await runCli(['--config', tempConfig(), 'form', 'list'], { env, client: mock.client });
   assert.equal(aliased.exitCode, 0);
   assert.equal(mock.requests[0].path.startsWith('/api/v1/forms'), true);
 
@@ -5998,29 +5987,6 @@ test('every example in the help sends requests openapi.yaml takes', async () => 
   }
   assert.ok(ran > 30, `only ${ran} examples ran`);
 });
-
-/** A command line split the way a shell splits it, as far as the examples quote. */
-function shellWords(line: string): string[] {
-  const words: string[] = [];
-  let word: string | undefined;
-  let quote: string | undefined;
-  for (const char of line) {
-    if (quote) {
-      if (char === quote) quote = undefined;
-      else word = (word ?? '') + char;
-    } else if (char === "'" || char === '"') {
-      quote = char;
-      word ??= '';
-    } else if (/\s/.test(char)) {
-      if (word !== undefined) words.push(word);
-      word = undefined;
-    } else {
-      word = (word ?? '') + char;
-    }
-  }
-  if (word !== undefined) words.push(word);
-  return words;
-}
 
 test('a --filter the API would refuse is refused here, before anything is sent', async () => {
   const mock = createMockClient();

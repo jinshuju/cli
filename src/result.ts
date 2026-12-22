@@ -23,6 +23,12 @@ export type CliRuntime = {
    * pipe, and gets neither colour nor the version line on an error.
    */
   terminal?: { stdout?: Style; stderr?: Style };
+  /**
+   * How `--help <key>` asks the API for its openapi.yaml, and what time it is,
+   * for tests: the one request help makes, and the windows it is not repeated in.
+   */
+  fetch?: typeof fetch;
+  now?: () => number;
 };
 
 export function ok(stdout: string): CliResult {

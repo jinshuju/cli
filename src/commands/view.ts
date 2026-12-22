@@ -52,6 +52,13 @@ export const VIEW: readonly Command[] = [
   },
   {
     path: ['view', 'create'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'createTableView' } },
+        { target: { operation: 'createFormView' } }
+      ],
+      given: { view_type: 'flag --type', prefer_columns: 'flag --columns', filter: 'flag --filter or --filters' }
+    },
     summary: 'Create a view',
     description:
       'A view carries its own filter, sort and columns, so `entry list --view` needs none of them. ' +
@@ -64,6 +71,13 @@ export const VIEW: readonly Command[] = [
   },
   {
     path: ['view', 'edit'],
+    body: {
+      cases: [
+        { when: ['--table'], target: { operation: 'updateTableView' } },
+        { target: { operation: 'updateFormView' } }
+      ],
+      given: { view_type: 'flag --type', prefer_columns: 'flag --columns', filter: 'flag --filter or --filters' }
+    },
     summary: 'Edit a view',
     description: 'Only what is named changes; --name renames it.',
     args: [{ name: 'view', required: true, description: 'View token' }],

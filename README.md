@@ -731,7 +731,8 @@ How the code is organised, and why, is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```bash
 npm install
-npm test
+npm run build       # tsc, then scripts/bundle.mjs: dist/vendor/yaml and dist/spec/openapi.json
+npm test            # builds first
 npm run check       # typecheck + oxlint + oxfmt --check, what CI runs
 npm run fmt         # format in place with oxfmt
 npm run generate    # src/generated from spec/openapi.yaml
@@ -741,3 +742,15 @@ npm run spec:update # fetch the published openapi.yaml, then generate
 What a request may carry — paths, parameters, the values a flag takes — follows
 `spec/openapi.yaml`, a copy of the published API v1 spec. A daily workflow
 fetches it and opens a pull request when it changes.
+
+`--help <key>` reads the descriptions from the spec the API serves, and from
+`dist/spec/openapi.json` (built from `spec/openapi.yaml`, not committed) when
+it cannot ask. Text output names its
+source only when it may be out of date: the built copy (`source: bundled copy
+from <date> …`), or a cached one that could not be checked again;
+`--output json` always carries `source`. When the API's spec no longer has what
+a command sends to, there is nothing to describe: exit 4, `not_found`. A nested key gets only the rules of
+its parent schema that name it, or a pointer to the parent's help when none
+does. The yaml parser it needs is
+the `yaml` devDependency's browser build, copied into `dist/vendor/yaml`, so the
+published package still has no dependencies.

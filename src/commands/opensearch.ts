@@ -30,6 +30,12 @@ export const OPENSEARCH: readonly Command[] = [
   },
   {
     path: ['opensearch', 'create'],
+    body: {
+      cases: [{ target: { operation: 'createOpensearchQuery' } }],
+      given: {
+        form_token: 'flag --form'
+      }
+    },
     summary: 'Create a public query',
     description: 'Ask `opensearch fields --form <token>` which fields a query may search on and return.',
     options: [
@@ -46,6 +52,13 @@ export const OPENSEARCH: readonly Command[] = [
   },
   {
     path: ['opensearch', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateOpensearchQuery' } }],
+      given: {
+        enabled: 'flag --enable or --disable',
+        'header.background_image.attachment_id': 'flag --header'
+      }
+    },
     summary: 'Edit a public query, or turn it on and off',
     description: '--header uploads an image and sets it as the header of the query page in one command.',
     args: [{ name: 'query', required: true, description: 'Public query token' }],

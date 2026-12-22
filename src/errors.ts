@@ -48,6 +48,11 @@ export class HttpError extends Error {
   }
 }
 
+/** What a command sends to is no longer there, known from what the API publishes and before anything is sent. */
+export class NotFoundError extends Error {
+  override name = 'NotFoundError';
+}
+
 /** No response at all: the connection failed, or the request ran out of time. */
 export class TransportError extends Error {
   constructor(
@@ -149,6 +154,7 @@ export function classify(error: unknown): ClassifiedError {
     return { kind: 'usage', exitCode: EXIT_CODES.usage, message, errors };
   }
   if (error instanceof UsageError) return { kind: 'usage', exitCode: EXIT_CODES.usage, message };
+  if (error instanceof NotFoundError) return { kind: 'not_found', exitCode: EXIT_CODES.not_found, message };
   if (error instanceof AuthError) return { kind: 'auth', exitCode: EXIT_CODES.auth, message };
   if (error instanceof RefusedError) return { kind: 'refused', exitCode: EXIT_CODES.refused, message };
   if (error instanceof TransportError) return { kind: 'transport', exitCode: EXIT_CODES.transport, message };

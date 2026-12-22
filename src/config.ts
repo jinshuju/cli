@@ -61,9 +61,11 @@ export type LoadedConfig = {
   };
 };
 
+type Env = NodeJS.ProcessEnv | Record<string, string | undefined>;
+
 export type LoadConfigOptions = {
   configPath?: string;
-  env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
+  env?: Env;
   cli?: {
     host?: string;
     authHost?: string;
@@ -72,7 +74,7 @@ export type LoadConfigOptions = {
 };
 
 export const defaultConfigPath = join(homedir(), '.jinshuju', 'config.json');
-export const defaultHost = 'https://jinshuju.net';
+const defaultHost = 'https://jinshuju.net';
 export const defaultAuthHost = 'https://account.jinshuju.net';
 export const defaultOAuthClientId = 'jinshuju_cli_public';
 export const defaultScopes =
@@ -114,13 +116,18 @@ function readConfigFile(configPath: string): RawConfig {
  * renamed over it, so a crash mid-write, or two commands refreshing a token at
  * once, cannot leave half a file behind. The mode is set every time, because
  * the mode on writeFileSync only applies to a file that did not exist yet.
+ * `dirMode` is for a directory made here; one that exists keeps its own.
  */
-function writeConfigFile(configPath: string, config: RawConfig): void {
-  mkdirSync(dirname(configPath), { recursive: true });
-  const draft = `${configPath}.${process.pid}.tmp`;
-  writeFileSync(draft, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+export function writePrivateFile(file: string, text: string, dirMode?: number): void {
+  mkdirSync(dirname(file), { recursive: true, mode: dirMode });
+  const draft = `${file}.${process.pid}.tmp`;
+  writeFileSync(draft, text, { mode: 0o600 });
   chmodSync(draft, 0o600);
-  renameSync(draft, configPath);
+  renameSync(draft, file);
+}
+
+function writeConfigFile(configPath: string, config: RawConfig): void {
+  writePrivateFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
 }
 
 function pickValue(
@@ -154,7 +161,7 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
   const auth = file.auth?.type === 'oauth' ? file.auth : undefined;
   const storedToken = file.auth?.type === 'access_token' ? file.auth.access_token : undefined;
   const accessToken = pickValue(undefined, env.JINSHUJU_ACCESS_TOKEN, storedToken);
-  const host = pickValue(options.cli?.host, env.JINSHUJU_HOST, file.host, defaultHost);
+  const host = pickHost(options.cli?.host, env, file.host);
   const authHost = pickValue(
     options.cli?.authHost,
     env.JINSHUJU_AUTH_HOST,
@@ -186,6 +193,16 @@ export function loadConfig(options: LoadConfigOptions = {}): LoadedConfig {
       auth: auth ? 'file' : 'missing'
     }
   };
+}
+
+/** The host requests go to: the flag, the environment, the config file, then the default. */
+export function pickHost(cliHost: string | undefined, env: Env, fileHost?: string) {
+  return pickValue(cliHost, env.JINSHUJU_HOST, fileHost, defaultHost);
+}
+
+/** The bearer token already there: one configured explicitly outranks a stored session. */
+export function bearerToken(config: Pick<LoadedConfig, 'accessToken' | 'auth'>): string | undefined {
+  return config.accessToken || config.auth?.access_token;
 }
 
 /** A whole number of milliseconds, or nothing: a timeout nobody can parse is not a timeout of zero. */

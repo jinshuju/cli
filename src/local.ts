@@ -9,6 +9,7 @@ import {
 import { bindOptions } from './args.js';
 import {
   assertConfigKey,
+  bearerToken,
   CONFIG_KEYS,
   defaultConfigPath,
   getConfig,
@@ -213,7 +214,7 @@ async function authStatus(options: LocalOptions, runtime: CliRuntime): Promise<C
     env: runtime.env,
     cli: { host: options.host, authHost: options.authHost, clientId: options.clientId }
   });
-  const authenticated = Boolean(config.accessToken || config.auth?.access_token);
+  const authenticated = bearerToken(config) !== undefined;
   const mode = config.accessToken ? 'access_token' : config.auth?.access_token ? 'oauth' : 'none';
   const payload = {
     authenticated,

@@ -1,4 +1,4 @@
-import { loadConfig, type LoadedConfig } from './config.js';
+import { bearerToken, loadConfig, type LoadedConfig } from './config.js';
 import { refreshOAuthToken, shouldRefresh } from './auth.js';
 import { AuthError, HttpError, TransportError } from './errors.js';
 
@@ -386,14 +386,12 @@ export class JinshujuHttpClient implements HttpClient {
    * `auth status` says which one is in play and where it came from.
    */
   private async authorizationHeader(): Promise<string> {
-    if (this.config.accessToken) return `Bearer ${this.config.accessToken}`;
-
-    if (this.config.auth?.access_token) {
-      if (shouldRefresh(this.config.auth) && this.config.auth.refresh_token) {
-        this.config.auth = await refreshOAuthToken(this.config);
-      }
-      return `Bearer ${this.config.auth.access_token}`;
+    const { accessToken, auth } = this.config;
+    if (!accessToken && auth?.access_token && auth.refresh_token && shouldRefresh(auth)) {
+      this.config.auth = await refreshOAuthToken(this.config);
     }
+    const token = bearerToken(this.config);
+    if (token) return `Bearer ${token}`;
 
     throw new AuthError(
       'Missing authentication. Run `jinshuju auth login` or `jinshuju auth login --access-token <token>`, or set JINSHUJU_ACCESS_TOKEN.'

@@ -583,6 +583,12 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'create'],
+    body: {
+      cases: [{ target: { operation: 'createForm' } }],
+      keys: { exam_setting: 'updateExamSetting', evaluation_setting: 'updateEvaluationSetting' },
+      items: { fields: ['FieldInput', 'ExamFieldInput', 'EvaluationFieldInput'] },
+      given: { scene: 'flag --scene or --type', folder_token: 'flag --folder' }
+    },
     summary: 'Create a form',
     description:
       'Field types use the API v1 names. Run `jinshuju field types` for the full list and what each ' +
@@ -645,6 +651,10 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateForm' } }],
+      keys: { exam_setting: 'updateExamSetting', evaluation_setting: 'updateEvaluationSetting' }
+    },
     summary: 'Edit a form',
     description:
       'The payload carries the operations to apply: name, description, setting, layout, and fields as ' +
@@ -742,6 +752,13 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'theme', 'set'],
+    body: {
+      cases: [{ target: { operation: 'updateFormTheme' } }],
+      given: {
+        'wallpaper.background_image_attachment_id': 'flag --wallpaper',
+        'header.header_image_attachment_id': 'flag --header'
+      }
+    },
     summary: "Set a form's theme",
     description:
       'The primary colour has a flag of its own, and --wallpaper and --header each upload an image and ' +
@@ -794,6 +811,12 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'setting', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateFormSetting' } }],
+      given: {
+        'weixin_share.icon_attachment_id': 'flag --share-icon'
+      }
+    },
     summary: "Edit a form's settings, the WeChat share card among them",
     description:
       'Writes the settings through their own endpoint, which takes the few that a `form edit` payload ' +
@@ -858,6 +881,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'user-setting', 'edit'],
+    body: { cases: [{ target: { operation: 'updateUserFormSetting' } }] },
     summary: 'Turn your own reminders of a form on or off: WeChat or email when an entry comes in',
     description:
       'Only the keys given change, and only for you: weixin_notification and email_notification remind ' +
@@ -901,6 +925,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'rule', 'edit'],
+    body: { cases: [{ target: { operation: 'updateForm', at: 'field_rules' } }] },
     summary: 'Edit the field display rules of a form',
     description: 'The payload is {add, update, remove}; a rule is targeted by the index `form rule get` shows.',
     args: [{ name: 'form', required: true, description: 'Form token' }],
@@ -923,6 +948,7 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'redirect-rule', 'edit'],
+    body: { cases: [{ target: { operation: 'updateForm', at: 'redirect_rules' } }] },
     summary: 'Edit where a form sends a submission that meets conditions, instead of its success page',
     description:
       'The payload is {add, update, remove}; a rule is targeted by the index `form redirect-rule get` shows. ' +
@@ -955,6 +981,16 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'result-share', 'create'],
+    body: {
+      cases: [{ target: { operation: 'createOpenResult' } }],
+      given: {
+        readable_field_api_codes: 'flag --fields',
+        report_field_api_codes: 'flag --stats',
+        privacy_protected_field_api_codes: 'flag --masked',
+        access_password: 'flag --password',
+        password_required: 'flag --password'
+      }
+    },
     summary: "Share a form's results through a link, answered in url",
     description:
       'Visitors see the values of --fields entry by entry and the statistics of --stats; a list left out ' +
@@ -972,6 +1008,17 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'result-share', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateOpenResult' } }],
+      given: {
+        readable_field_api_codes: 'flag --fields',
+        report_field_api_codes: 'flag --stats',
+        privacy_protected_field_api_codes: 'flag --masked',
+        access_password: 'flag --password',
+        password_required: 'flag --password or --no-password',
+        enabled: 'flag --enable or --disable'
+      }
+    },
     summary: 'Edit a result share, or turn it off and on',
     description:
       'Only what is named changes, and a list given replaces the one stored; the link stays the same. ' +
@@ -1018,6 +1065,13 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'wheel-fortune', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateWheelFortune' } }],
+      given: {
+        enabled: 'flag --enable or --disable',
+        'prizes[].prize_image_id': 'flag --prize-image'
+      }
+    },
     summary: "Set up a form's lucky wheel and turn it on or off",
     description:
       'Respondents go to the wheel after submitting once it is on. --prize-image uploads an image ' +
@@ -1094,6 +1148,12 @@ export const FORM: readonly Command[] = [
   },
   {
     path: ['form', 'quickpay', 'edit'],
+    body: {
+      cases: [{ target: { operation: 'updateQuickpaySetting' } }],
+      given: {
+        'deliverables[].attachment_id': 'flag --deliverable-file'
+      }
+    },
     summary: "Set a quick payment form's payment mode, and what buyers get once they pay",
     description:
       "--deliverable-file uploads a file of up to 200 MB and sets it on the payload's deliverable of " +

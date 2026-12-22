@@ -1,6 +1,37 @@
 import type { HttpClient, HttpRequest } from '../http.js';
 import type { OptionSpec } from '../options.js';
 import type { TextHints } from '../render.js';
+import type { OperationId, PayloadTarget } from '../spec.js';
+
+/**
+ * The payload a command takes, by the flags it was given. The cases are tried
+ * in order and the first whose `when` flags are all on the line wins; the last
+ * has no `when` and is what the command sends otherwise.
+ */
+export interface CommandBody {
+  readonly cases: readonly { readonly when?: readonly string[]; readonly target: PayloadTarget }[];
+  /**
+   * The target an argument picks, where no flag can say: a fill link's own path
+   * (`/f`, `/v`, `/pf`). The command's request must pick with the same function.
+   * Undefined when the arguments do not tell, and the cases decide.
+   */
+  readonly pick?: (args: Readonly<Record<string, string | undefined>>) => PayloadTarget | undefined;
+  /** Keys the command takes out of the payload and sends to an operation of their own. */
+  readonly keys?: Readonly<Record<string, OperationId>>;
+  /**
+   * The schemas a list's items take, by the list's path, where openapi.yaml
+   * names them only in prose (`fields` on form create). The spec's own `items`
+   * win once it has them. A list the target itself writes into (`at`) goes by
+   * its path there: `pseudo_forms`.
+   */
+  readonly items?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What fills a payload key when it is not JSON, by the key's path: `flag
+   * --form`, `argument <api-code>`. An argument or flag named like a top-level
+   * key needs no entry, unless the name is a coincidence.
+   */
+  readonly given?: Readonly<Record<string, string>>;
+}
 
 export interface ArgSpec {
   readonly name: string;
@@ -44,6 +75,11 @@ export interface Command {
    * guess it — so the commands that take a payload show one.
    */
   readonly payload?: readonly string[];
+  /**
+   * Where `--json` (or `--batch`) goes, for `--help <key>` and the payload keys
+   * in help. Every command that takes JSON declares it; nothing else reads it.
+   */
+  readonly body?: CommandBody;
   readonly examples?: readonly string[];
   /** The one request the command is. Most commands are this and nothing else. */
   readonly request?: (input: CommandInput) => HttpRequest;

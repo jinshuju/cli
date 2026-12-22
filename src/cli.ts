@@ -2,6 +2,7 @@ import { argumentFlags, bindArgs, bindOptions, leadingWords, placedArgs, readStd
 import { findCommand, withCurrentResource, type Command } from './commands/index.js';
 import { defaultConfigPath, loadConfig } from './config.js';
 import { helpFor, rootHelp } from './help.js';
+import { helpPath, parameterHelp } from './help/parameter-help.js';
 import { HttpError, JinshujuHttpClient, type HttpClient, type HttpRequest } from './http.js';
 import { runLocal } from './local.js';
 import { GLOBAL_OPTIONS, LOCAL_OPTIONS, UsageError, type OutputFormat } from './options.js';
@@ -27,7 +28,17 @@ export async function runCli(args: string[] = [], runtime: CliRuntime = {}): Pro
   if (flags['--version'] || flags['-V']) return ok(VERSION);
   const terminal = runtime.terminal ?? {};
   if (args.length === 0) return ok(rootHelp(undefined, terminal.stdout));
-  if (flags['--help'] || flags['-h']) return ok(helpFor(words, undefined, terminal.stdout));
+  if (flags['--help'] || flags['-h']) {
+    // `--help <key>` describes one key of the payload, from the spec the API
+    // serves; everything else is the help the command table renders.
+    const path = helpPath(args, command);
+    if (path === undefined || !command) return ok(helpFor(words, undefined, terminal.stdout));
+    try {
+      return ok(await parameterHelp(command, path, flags, runtime, words));
+    } catch (error) {
+      return fail(error, outputOf(flags), terminal.stderr);
+    }
+  }
 
   const resource = words[0] as string;
   try {
