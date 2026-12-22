@@ -67,3 +67,15 @@ export function outputOf(flags: Record<string, unknown>): OutputFormat {
   const asked = flags['--output'];
   return asked === 'json' || asked === 'jsonl' ? asked : 'text';
 }
+
+/**
+ * The exit code once the output has been written: the command's own, unless
+ * writing it failed. A reader that stopped reading (EPIPE: `| head`) chose to,
+ * and the command still did what it did; any other failure (a full disk, a
+ * closed descriptor) means the output is lost, so a command that succeeded
+ * exits 1.
+ */
+export function exitCodeAfterWrites(code: number, errors: readonly (NodeJS.ErrnoException | undefined)[]): number {
+  const lost = errors.some((error) => error !== undefined && error.code !== 'EPIPE');
+  return lost && code === 0 ? 1 : code;
+}

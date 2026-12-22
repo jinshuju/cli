@@ -249,6 +249,12 @@ An error that wraps another (`{ cause }`) is sorted by what it wraps and keeps
 its own words, so "the form was created but its settings were refused" exits 5
 and still says the form exists.
 
+`cli-bin` exits as soon as stdout and stderr are flushed, instead of waiting
+for the event loop to drain: a fetch aborted while connecting to a host that
+drops packets otherwise holds the process for undici's own ten-second connect
+timeout. A write that failed makes a command that succeeded exit 1, except
+EPIPE: a reader that stopped reading (`| head`) leaves the exit code as it was.
+
 ## Credentials
 
 `config.loadConfig` reads the command line, the environment and the file, in
