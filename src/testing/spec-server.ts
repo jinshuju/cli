@@ -3,8 +3,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** A small document that parses the way the real one does. */
-export const YAML =
-  'openapi: 3.1.0\ninfo:\n  title: t\npaths:\n  /x:\n    get:\n      operationId: getX\n      description: live\n';
+export const SPEC = JSON.stringify({
+  openapi: '3.1.0',
+  info: { title: 't' },
+  paths: { '/x': { get: { operationId: 'getX', description: 'live' } } }
+});
 
 export type Call = { url: string; init: RequestInit };
 
@@ -21,7 +24,7 @@ export function fakeFetch(...answers: (Response | Error | (() => Response | Prom
   return { fn, calls };
 }
 
-export function ok(body = YAML, etag = 'W/"v1"'): Response {
+export function ok(body = SPEC, etag = 'W/"v1"'): Response {
   return new Response(body, { status: 200, headers: { etag } });
 }
 
@@ -41,17 +44,11 @@ export function headerOf(call: Call | undefined, name: string): string | undefin
   return (call?.init.headers as Record<string, string> | undefined)?.[name];
 }
 
-/**
- * The spec bundled with this build, edited, served as the API would serve it:
- * YAML (JSON is YAML) starting with `openapi:`.
- */
+/** The spec bundled with this build, edited, as the API would serve it. */
 export function servedSpec(edit: (document: Record<string, any>) => void): string {
   const document = JSON.parse(readFileSync(new URL('../spec/openapi.json', import.meta.url), 'utf8'));
   edit(document);
-  const { openapi, ...rest } = document;
-  const lines = [`openapi: ${JSON.stringify(openapi)}`];
-  for (const [key, value] of Object.entries(rest)) lines.push(`${key}: ${JSON.stringify(value)}`);
-  return `${lines.join('\n')}\n`;
+  return JSON.stringify(document);
 }
 
 export function serving(text: string) {

@@ -23,7 +23,7 @@ test('a nested key brings the rules of the schema it belongs to that name it, an
   const text = render(doc, 'text');
   assert.equal(
     text.split('\n')[0],
-    `source: bundled copy from ${source.slice('bundled@'.length)} (the API's openapi.yaml was unreachable; may be out of date)`
+    `source: bundled copy from ${source.slice('bundled@'.length)} (the API's openapi.json was unreachable; may be out of date)`
   );
   assert.match(text, /rules \(FormSettingWriteInput\):/);
   assert.doesNotMatch(text, /Notification rules are set through/);

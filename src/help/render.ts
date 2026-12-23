@@ -144,7 +144,7 @@ function enumText(values: readonly unknown[], all = true): string {
  * a cached one that is past its time.
  */
 function sourceLines(doc: ParameterDoc): string[] {
-  const doubt = "(the API's openapi.yaml was unreachable; may be out of date)";
+  const doubt = "(the API's openapi.json was unreachable; may be out of date)";
   if (doc.staleSince !== undefined) {
     return [`source: cached copy last checked ${minuteOf(doc.staleSince)} ${doubt}`];
   }

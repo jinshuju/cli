@@ -20,7 +20,7 @@ import {
 } from './walk.js';
 
 /**
- * One key of a payload, found in the openapi.yaml the API serves and described:
+ * One key of a payload, found in the openapi.json the API serves and described:
  * its type, the values it takes, the description goldendata wrote for it, the
  * rules of the schema it belongs to, and one level of the keys under it.
  */
@@ -188,7 +188,7 @@ function noLongerThere(
  * still in its time.
  */
 function doubtOf({ source, staleSince }: LocateOptions): string[] {
-  const missed = "because the API's openapi.yaml was unreachable; the key may have been added since.";
+  const missed = "because the API's openapi.json was unreachable; the key may have been added since.";
   if (staleSince !== undefined)
     return [`This was looked up in a cached copy last checked ${minuteOf(staleSince)}, ${missed}`];
   if (!source.startsWith('bundled@')) return [];

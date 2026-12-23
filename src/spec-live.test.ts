@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { FRESH_FOR_MS, MAX_BYTES, RETRY_AFTER_FAILURE_MS, loadSpec, specUrl } from './spec-live.js';
 import { tempDir } from './testing/cli.js';
-import { YAML, cacheFile, clock, fakeFetch, headerOf, ok } from './testing/spec-server.js';
+import { SPEC, cacheFile, clock, fakeFetch, headerOf, ok } from './testing/spec-server.js';
 
 test('a 200 is used and cached; within five minutes no request is made at all', async () => {
   const dir = tempDir();
@@ -15,7 +15,7 @@ test('a 200 is used and cached; within five minutes no request is made at all', 
   const first = await loadSpec({ host: 'https://a.example', configDir: dir, fetch: fetch.fn, now: time.now });
   assert.equal(first.source, 'live');
   assert.equal((first.document.paths['/x'] as { get: { description: string } }).get.description, 'live');
-  assert.equal(fetch.calls[0]?.url, 'https://a.example/api/v1/openapi.yaml');
+  assert.equal(fetch.calls[0]?.url, 'https://a.example/api/v1/openapi.json');
   assert.equal(fetch.calls[0]?.init.redirect, 'error');
   assert.ok(fetch.calls[0]?.init.signal instanceof AbortSignal);
 
@@ -45,7 +45,7 @@ test('after five minutes the ETag goes along, and a 304 keeps the cached copy as
 test('a 200 after five minutes replaces the cached copy and its ETag', async () => {
   const dir = tempDir();
   const time = clock();
-  const changed = YAML.replace('description: live', 'description: newer');
+  const changed = SPEC.replace('live', 'newer');
   const fetch = fakeFetch(ok(), ok(changed, 'W/"v2"'));
   await loadSpec({ host: 'https://a.example', configDir: dir, fetch: fetch.fn, now: time.now });
   time.advance(FRESH_FOR_MS);
@@ -59,9 +59,13 @@ test('a 200 after five minutes replaces the cached copy and its ETag', async () 
 
 for (const [what, answer] of [
   ['a 500', () => new Response('oops', { status: 500 })],
-  ['a page that is not openapi.yaml', () => ok('<html>login</html>')],
-  ['a document that does not parse', () => ok('openapi: [unclosed\n')],
-  ['a document without paths', () => ok('openapi: 3.1.0\ninfo: {}\n')],
+  ['a 404, from an API that has no openapi.json yet', () => new Response('{"error":"Not Found"}', { status: 404 })],
+  ['a page that is not JSON', () => ok('<html>login</html>')],
+  ['the spec as YAML', () => ok('openapi: 3.1.0\ninfo: {}\npaths: {}\n')],
+  ['a document cut short', () => ok(SPEC.slice(0, -1))],
+  ['JSON that is not an OpenAPI document', () => ok('{"paths":{"/x":{}}}')],
+  ['JSON that is not an object', () => ok('null')],
+  ['a document without paths', () => ok('{"openapi":"3.1.0","info":{}}')],
   ['a refused connection', () => new Error('ECONNREFUSED')],
   ['a 401', () => new Response('no', { status: 401 })]
 ] as const) {
@@ -107,7 +111,7 @@ test('a request that takes too long is given up on, and the bundled copy answers
 
 test('a body past 10MB, counted as read, is given up on', async () => {
   let sent = 0;
-  const chunk = new TextEncoder().encode(`openapi: 3.1.0\n#${'x'.repeat(1024 * 1024)}\n`);
+  const chunk = new TextEncoder().encode(' '.repeat(1024 * 1024));
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
       if (sent > MAX_BYTES + chunk.byteLength) return controller.close();
@@ -144,7 +148,7 @@ test('one cache per origin: another path on the same origin shares it, another o
   const time = clock();
   const fetch = fakeFetch(ok(), ok());
   await loadSpec({ host: 'https://jiri.example/c/call-1', configDir: dir, fetch: fetch.fn, now: time.now });
-  assert.equal(fetch.calls[0]?.url, 'https://jiri.example/c/call-1/api/v1/openapi.yaml');
+  assert.equal(fetch.calls[0]?.url, 'https://jiri.example/c/call-1/api/v1/openapi.json');
   const sibling = await loadSpec({
     host: 'https://jiri.example/c/call-2/',
     configDir: dir,
@@ -177,12 +181,12 @@ test('against a real server: ETag, 304 and a redirect that is refused', async ()
   const seen: (string | undefined)[] = [];
   const server = createServer((req, res) => {
     if (req.url?.startsWith('/moved')) {
-      res.writeHead(302, { location: '/api/v1/openapi.yaml' }).end();
+      res.writeHead(302, { location: '/api/v1/openapi.json' }).end();
       return;
     }
     seen.push(req.headers['if-none-match']);
     if (req.headers['if-none-match'] === 'W/"abc"') res.writeHead(304).end();
-    else res.writeHead(200, { etag: 'W/"abc"', 'content-type': 'application/yaml' }).end(YAML);
+    else res.writeHead(200, { etag: 'W/"abc"', 'content-type': 'application/json' }).end(SPEC);
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as { port: number };
@@ -203,6 +207,6 @@ test('against a real server: ETag, 304 and a redirect that is refused', async ()
 });
 
 test('the spec is asked for under the host as given, path included', () => {
-  assert.equal(specUrl('https://jinshuju.net/'), 'https://jinshuju.net/api/v1/openapi.yaml');
-  assert.equal(specUrl('http://proxy/c/abc'), 'http://proxy/c/abc/api/v1/openapi.yaml');
+  assert.equal(specUrl('https://jinshuju.net/'), 'https://jinshuju.net/api/v1/openapi.json');
+  assert.equal(specUrl('http://proxy/c/abc'), 'http://proxy/c/abc/api/v1/openapi.json');
 });

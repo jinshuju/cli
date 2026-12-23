@@ -19,7 +19,7 @@ test('an API that cannot be asked means the bundled copy, said so, and a failure
   assert.equal(asked, 1);
   assert.match(
     result.stdout,
-    /^source: bundled copy from \d{4}-\d{2}-\d{2} \(the API's openapi\.yaml was unreachable; may be out of date\)\n/
+    /^source: bundled copy from \d{4}-\d{2}-\d{2} \(the API's openapi\.json was unreachable; may be out of date\)\n/
   );
   assert.ok(existsSync(join(dirname(configPath), 'cache')));
 });
@@ -30,7 +30,7 @@ test('help asks the host in effect for its spec, with the token already there, a
   const calls: { url: string; headers: Record<string, string> }[] = [];
   const fetch = (async (url: string | URL, init: RequestInit = {}) => {
     calls.push({ url: String(url), headers: init.headers as Record<string, string> });
-    return new Response(readFileSync(new URL('../spec/openapi.yaml', import.meta.url), 'utf8'), {
+    return new Response(readFileSync(new URL('./spec/openapi.json', import.meta.url), 'utf8'), {
       status: 200,
       headers: { etag: 'W/"x"' }
     });
@@ -53,7 +53,7 @@ test('help asks the host in effect for its spec, with the token already there, a
   );
   assert.equal(first.exitCode, 0, first.stderr);
   assert.equal(JSON.parse(first.stdout).source, 'live');
-  assert.equal(calls[0]?.url, 'https://proxy.example/c/1/api/v1/openapi.yaml');
+  assert.equal(calls[0]?.url, 'https://proxy.example/c/1/api/v1/openapi.json');
   assert.equal(calls[0]?.headers.Authorization, 'Bearer tok');
   assert.ok(existsSync(join(dir, 'nested', 'cache')));
 
@@ -119,9 +119,9 @@ test('an OAuth session about to expire is sent as it is, never refreshed for hel
   assert.equal(result.exitCode, 0, result.stderr);
   assert.match(
     result.stdout,
-    /^source: bundled copy from \S+ \(the API's openapi\.yaml was unreachable; may be out of date\)\n/
+    /^source: bundled copy from \S+ \(the API's openapi\.json was unreachable; may be out of date\)\n/
   );
-  assert.deepEqual(urls, ['https://jinshuju.net/api/v1/openapi.yaml']);
+  assert.deepEqual(urls, ['https://jinshuju.net/api/v1/openapi.json']);
   assert.equal(headers[0]?.Authorization, 'Bearer stale');
   assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).auth.access_token, 'stale');
 });
@@ -154,7 +154,7 @@ test('a cached spec the API could not be asked about again says when it was last
   const text = await runCli(args, { env: {}, fetch: down, now: () => at });
   assert.match(
     text.stdout,
-    /^source: cached copy last checked 2026-12-22 03:10 UTC \(the API's openapi\.yaml was unreachable; may be out of date\)\ncommand: /
+    /^source: cached copy last checked 2026-12-22 03:10 UTC \(the API's openapi\.json was unreachable; may be out of date\)\ncommand: /
   );
   const json = JSON.parse(
     (await runCli([...args, '--output', 'json'], { env: {}, fetch: down, now: () => at })).stdout

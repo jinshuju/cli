@@ -14,10 +14,9 @@ says what the CLI does; this says how, for whoever changes it next.
   a command cannot be reachable without help and cannot accept a flag it never
   described.
 - **No runtime dependencies.** Node 20's `fetch`, `FormData`, `node:test` and
-  `node:http` are enough. The install is the package and nothing else. The one
-  piece of someone else's code it runs, the `yaml` parser behind `--help <key>`,
-  is copied into `dist/vendor/yaml` at build time from its browser build; `yaml`
-  stays a devDependency and nothing is installed beside the package.
+  `node:http` are enough. The install is the package and nothing else, and
+  holds nobody else's code: the API serves its spec as JSON too, so `yaml` is a
+  devDependency that only `scripts/` and a test use.
 - **The server owns its vocabulary.** Field types, scenes, operators and
   aggregation functions are the API's to define and to refuse. The CLI checks
   shapes and passes words through; the words its own flags offer are read from
@@ -36,8 +35,7 @@ scripts/
   fetch-spec.mjs    downloads it
   generate.mjs      spec/openapi.yaml -> src/generated/operations.ts; the one place that reads OpenAPI
   spec-diff.mjs     what changed between two copies, for the spec-sync pull request
-  bundle.mjs        after tsc: the yaml browser build into dist/vendor/yaml, and
-                    spec/openapi.yaml as dist/spec/openapi.json, descriptions kept (built, never committed)
+  bundle.mjs        after tsc: spec/openapi.yaml as dist/spec/openapi.json, descriptions kept (built, never committed)
 
 src/
   cli-bin.ts        #!/usr/bin/env node — runs runCli, writes the result, sets the exit code
@@ -56,7 +54,7 @@ src/
   options.ts        the shared option grammar, and the parsers for --filter, --sort, --metric
   spec.ts           call(): an operation as a request, path and query checked against the spec;
                     the values a flag takes; the top-level keys of a command's payload
-  spec-live.ts      the openapi.yaml the API serves, for --help <key> only: fetched with its ETag,
+  spec-live.ts      the openapi.json the API serves, for --help <key> only: fetched with its ETag,
                     cached beside the config file, falling back to dist/spec/openapi.json
   help/
     walk.ts         a whole OpenAPI document: $ref and allOf followed, a key looked for in every branch
@@ -71,7 +69,7 @@ src/
   testing/
     conformance.ts  the tests' check of a request against the spec; not shipped, like the rest here
     cli.ts          runCli with a config of its own and no network; an example split as a shell would
-    spec-server.ts  the API serving its openapi.yaml, and the clock its cache is kept by
+    spec-server.ts  the API serving its openapi.json, and the clock its cache is kept by
     spec-oracle.ts  a second reading of an OpenAPI document, to hold --help <key> to
   generated/
     operations.ts   every operation and the request-side schemas, generated; never edited by hand
@@ -257,7 +255,7 @@ a change to the code that reads it, made by hand; a spec sync never moves it.
 `jinshuju <command> --help <key>` describes one key of what the command's
 `--json` takes: its type, the values it takes, the description goldendata wrote
 for it, the rules of the schema it belongs to, and the keys one level under it.
-It reads them from the openapi.yaml the API serves, not from the generated
+It reads them from the openapi.json the API serves, not from the generated
 table, which keeps no descriptions.
 
 - **The key** is the word right after `--help`, when that comes after the words
@@ -283,7 +281,7 @@ table, which keeps no descriptions.
   `given_by`, and a required one says the argument gives it. One named
   otherwise (`--form` writes `form_token`) is in the body's `given`, by path. A
   test gives each flag in turn and holds the marks to what is sent.
-- **The spec** is `spec-live.ts`'s: the API's own copy, asked for at the host
+- **The spec** is `spec-live.ts`'s: the API's own copy (`/api/v1/openapi.json`), asked for at the host
   the command would have sent to (path included, so jiri's proxy answers it)
   with whatever token is already there, never refreshed; at most once in five
   minutes, not again within a minute of a failure, 3 seconds at most, no
@@ -298,10 +296,14 @@ table, which keeps no descriptions.
   its five minutes that the API could not be asked about again (`cached copy
 last checked 2026-12-22 03:10 UTC`; `checked_at` in JSON, there only then), or
   the bundled one:
-  `source: bundled copy from 2026-12-08 (the API's openapi.yaml was
+  `source: bundled copy from 2026-12-08 (the API's openapi.json was
 unreachable; may be out of date)`. The cache is one file per origin: its
   `format`, the ETag, when it was checked or failed, and the document. A file
-  that does not read, or is of a format this CLI does not know, is no cache.
+  that does not read, or is of a format this CLI does not know, is no cache:
+  0.40.0 kept `openapi.yaml`'s under the same name, and its ETag must not be sent
+  for `openapi.json`. An
+  answer that is not an OpenAPI document in JSON, or an API that has none (404),
+  counts as one that could not be asked.
 - **A spec that moved on**: an operation is looked for by its id, then by the
   method and path the generated table has for it, whatever the path calls its
   parameters. When the API's own spec, or a cache of it, has neither, or the
