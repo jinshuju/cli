@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-18';
+export const SPEC_DATE: string | undefined = '2026-12-23';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -712,7 +712,7 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
             { $ref: 'OpensearchQueryInput' },
             {
               type: 'object',
-              required: ['form_token', 'name', 'display_field_rules'],
+              required: ['form_token', 'name', 'search_field_rules', 'display_field_rules'],
               properties: { form_token: { type: 'string' } }
             }
           ]
