@@ -243,7 +243,7 @@ test('a command with two requests to make is refused for the second before the f
       'form',
       'create',
       '--json',
-      '{"name":"x","fields":[{"type":"TextField","label":"a"}],"exam_setting":{"limited_time":"30"}}',
+      '{"name":"x","fields":[{"type":"TextField","label":"a"}],"evaluation_setting":{"limited_time":"30"}}',
       '--config',
       NO_CONFIG
     ],

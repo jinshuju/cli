@@ -25,7 +25,7 @@ test('--batch, --table and --replace pick the operation the command would send t
   assert.equal(await operationFor(['entry', 'update', '--replace', '--help', '.']), 'replaceEntry');
   assert.equal(await operationFor(['view', 'create', '--table', 'Vn4xR8', '--help', 'view_type']), 'createTableView');
   assert.equal(await operationFor(['field', 'add', '--table', 'Vn4xR8', '--help', '.']), 'updateTable');
-  assert.equal(await operationFor(['form', 'edit', '--help', 'exam_setting']), 'updateExamSetting');
+  assert.equal(await operationFor(['form', 'edit', '--help', 'evaluation_setting']), 'updateEvaluationSetting');
 });
 
 test('a fill link picks what help describes as it picks what is sent: /f, /v or /pf', async () => {

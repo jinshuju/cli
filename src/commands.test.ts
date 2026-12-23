@@ -2492,10 +2492,10 @@ test('form get --include names the blocks, and setting is honoured by already be
   const asked = createMockClient();
   const settingOnly = createMockClient();
 
-  await cli(
-    ['form', 'get', 'Kp7mQ2', '--include', 'theme,rules,redirect_rules,extended,transactions,analytics,exam_setting'],
-    { env: WRITE_ENV, client: asked.client }
-  );
+  await cli(['form', 'get', 'Kp7mQ2', '--include', 'theme,rules,redirect_rules,extended,transactions,analytics'], {
+    env: WRITE_ENV,
+    client: asked.client
+  });
   await cli(['form', 'get', 'Kp7mQ2', '--include', 'setting'], { env: WRITE_ENV, client: settingOnly.client });
   const unknown = await cli(['form', 'get', 'Kp7mQ2', '--include', 'wallpaper'], {
     env: WRITE_ENV,
@@ -2505,7 +2505,6 @@ test('form get --include names the blocks, and setting is honoured by already be
   const query = new URL(url(asked.requests[0]), 'https://x').searchParams;
   assert.deepEqual([...query.keys()].sort(), [
     'include_analytics',
-    'include_exam_setting',
     'include_extended_attributes',
     'include_field_rules',
     'include_redirect_rules',
@@ -2516,7 +2515,7 @@ test('form get --include names the blocks, and setting is honoured by already be
   assert.equal(unknown.exitCode, 2);
   assert.match(
     unknown.stderr,
-    /--include takes setting, theme, rules, redirect_rules, extended, transactions, analytics, exam_setting/
+    /--include takes setting, theme, rules, redirect_rules, extended, transactions, analytics, got "wallpaper"/
   );
 });
 
@@ -3620,9 +3619,9 @@ test('form create carries the scene, layout and folder the design asks for', asy
       'form',
       'create',
       '--json',
-      '{"name":"考试","fields":[{"type":"TextField","label":"姓名"}]}',
+      '{"name":"测评","fields":[{"type":"TextField","label":"姓名"}]}',
       '--scene',
-      'exam',
+      'evaluation',
       '--layout',
       'card',
       '--folder',
@@ -3640,9 +3639,9 @@ test('form create carries the scene, layout and folder the design asks for', asy
   });
 
   assert.deepEqual(mock.requests[0].body, {
-    name: '考试',
+    name: '测评',
     fields: [{ type: 'TextField', label: '姓名' }],
-    scene: 'exam',
+    scene: 'evaluation',
     layout: 'card',
     folder_token: 'Fd2xK8'
   });
@@ -3669,18 +3668,25 @@ test('form edit switches the layout, and a card form is sent with a multiple-bla
 });
 
 test('--type picks the scene, and refuses a --scene that contradicts it', async () => {
-  const exam = createMockClient();
+  const evaluation = createMockClient();
 
   await cli(
-    ['form', 'create', '--json', '{"name":"考试","fields":[{"type":"TextField","label":"姓名"}]}', '--type', 'exam'],
-    { env: WRITE_ENV, client: exam.client }
+    [
+      'form',
+      'create',
+      '--json',
+      '{"name":"测评","fields":[{"type":"TextField","label":"姓名"}]}',
+      '--type',
+      'evaluation'
+    ],
+    { env: WRITE_ENV, client: evaluation.client }
   );
   const clash = await cli(
     [
       'form',
       'create',
       '--type',
-      'exam',
+      'evaluation',
       '--scene',
       'registry',
       '--json',
@@ -3689,9 +3695,9 @@ test('--type picks the scene, and refuses a --scene that contradicts it', async 
     { env: WRITE_ENV, client: createMockClient().client }
   );
 
-  assert.equal((exam.requests[0].body as Record<string, unknown>).scene, 'exam');
+  assert.equal((evaluation.requests[0].body as Record<string, unknown>).scene, 'evaluation');
   assert.equal(clash.exitCode, 2);
-  assert.match(clash.stderr, /--type exam is the exam scene, so --scene registry contradicts it/);
+  assert.match(clash.stderr, /--type evaluation is the evaluation scene, so --scene registry contradicts it/);
 });
 
 test('a settings block travels to its own endpoint, on create and on edit', async () => {
@@ -3704,35 +3710,35 @@ test('a settings block travels to its own endpoint, on create and on edit', asyn
       'form',
       'create',
       '--type',
-      'exam',
+      'evaluation',
       '--json',
-      '{"name":"考试","fields":[{"type":"TextField","label":"姓名"}],"exam_setting":{"limited_time":30}}'
+      '{"name":"测评","fields":[{"type":"TextField","label":"姓名"}],"evaluation_setting":{"limited_time":30}}'
     ],
     { env: WRITE_ENV, client: created.client }
   );
-  await cli(['form', 'edit', 'Kp7mQ2', '--json', '{"exam_setting":{"limited_time":45}}'], {
+  await cli(['form', 'edit', 'Kp7mQ2', '--json', '{"evaluation_setting":{"limited_time":45}}'], {
     env: WRITE_ENV,
     client: edited.client
   });
-  await cli(['form', 'edit', 'Kp7mQ2', '--json', '{"name":"改名","exam_setting":{"limited_time":45}}'], {
+  await cli(['form', 'edit', 'Kp7mQ2', '--json', '{"name":"改名","evaluation_setting":{"limited_time":45}}'], {
     env: WRITE_ENV,
     client: editedBoth.client
   });
 
   // Created without the block, then the block to its own path.
   assert.equal(created.requests[0].path, '/api/v1/forms');
-  assert.equal((created.requests[0].body as Record<string, unknown>).exam_setting, undefined);
-  assert.equal(created.requests[1].path, '/api/v1/forms/Kp7mQ2/exam_setting');
+  assert.equal((created.requests[0].body as Record<string, unknown>).evaluation_setting, undefined);
+  assert.equal(created.requests[1].path, '/api/v1/forms/Kp7mQ2/evaluation_setting');
   assert.deepEqual(created.requests[1].body, { limited_time: 30 });
 
   // A block on its own never touches the generic update, which would drop it.
   assert.equal(edited.requests.length, 2);
-  assert.equal(edited.requests[0].path, '/api/v1/forms/Kp7mQ2/exam_setting');
+  assert.equal(edited.requests[0].path, '/api/v1/forms/Kp7mQ2/evaluation_setting');
   assert.equal(edited.requests[1].method, 'GET');
 
   // Alongside other changes, the block goes first: a refusal then leaves the
   // rest of the edit unapplied rather than half done.
-  assert.equal(editedBoth.requests[0].path, '/api/v1/forms/Kp7mQ2/exam_setting');
+  assert.equal(editedBoth.requests[0].path, '/api/v1/forms/Kp7mQ2/evaluation_setting');
   assert.deepEqual(editedBoth.requests[1].body, { name: '改名' });
 });
 
@@ -4504,23 +4510,26 @@ test('an edit whose second half is refused says which half was already saved', a
   const client = {
     async request<T>(request: HttpRequest): Promise<T> {
       seen.push(request.path);
-      if (request.path.endsWith('/exam_setting')) return { ok: true } as T;
+      if (request.path.endsWith('/evaluation_setting')) return { ok: true } as T;
       throw new HttpError('Name has already been taken', 422, { message: 'Name has already been taken' });
     }
   };
 
-  const result = await cli(['form', 'edit', 'Kp7mQ2', '--json', '{"name":"改名","exam_setting":{"limited_time":45}}'], {
-    env: WRITE_ENV,
-    client
-  });
+  const result = await cli(
+    ['form', 'edit', 'Kp7mQ2', '--json', '{"name":"改名","evaluation_setting":{"limited_time":45}}'],
+    {
+      env: WRITE_ENV,
+      client
+    }
+  );
 
   // A partial failure exits the way its refused half would have.
   assert.equal(result.exitCode, 5);
-  assert.match(result.stderr, /exam_setting was saved/);
+  assert.match(result.stderr, /evaluation_setting was saved/);
   assert.match(result.stderr, /\(name\) was refused/);
   assert.match(result.stderr, /Name has already been taken/);
   // The settings went first, as the design says; the point is what is said after.
-  assert.equal(seen[0], '/api/v1/forms/Kp7mQ2/exam_setting');
+  assert.equal(seen[0], '/api/v1/forms/Kp7mQ2/evaluation_setting');
 });
 
 test('form theme set no longer says images cannot be set while offering to set them', async () => {
@@ -4582,7 +4591,7 @@ test('a flag left out never erases what the payload said', async () => {
       'form',
       'create',
       '--json',
-      '{"name":"考试","fields":[{"type":"TextField","label":"姓名"}],"scene":"exam","folder_token":"Fd2xK8"}'
+      '{"name":"测评","fields":[{"type":"TextField","label":"姓名"}],"scene":"evaluation","folder_token":"Fd2xK8"}'
     ],
     { env: WRITE_ENV, client: fromJson.client }
   );
@@ -4593,7 +4602,7 @@ test('a flag left out never erases what the payload said', async () => {
       '--scene',
       'survey',
       '--json',
-      '{"name":"x","fields":[{"type":"TextField","label":"姓名"}],"scene":"exam"}'
+      '{"name":"x","fields":[{"type":"TextField","label":"姓名"}],"scene":"evaluation"}'
     ],
     { env: WRITE_ENV, client: overridden.client }
   );
@@ -4602,8 +4611,8 @@ test('a flag left out never erases what the payload said', async () => {
     client: themed.client
   });
 
-  // The payload asked for an exam form in a folder; no flag said otherwise.
-  assert.equal((fromJson.requests[0].body as Record<string, unknown>).scene, 'exam');
+  // The payload asked for an evaluation in a folder; no flag said otherwise.
+  assert.equal((fromJson.requests[0].body as Record<string, unknown>).scene, 'evaluation');
   assert.equal((fromJson.requests[0].body as Record<string, unknown>).folder_token, 'Fd2xK8');
   // A flag that was given still wins.
   assert.equal((overridden.requests[0].body as Record<string, unknown>).scene, 'survey');
@@ -5048,6 +5057,7 @@ test('field types lists the structure keys, and spells them out for one type', a
       type: 'SingleSelect',
       read_as: 'single_choice',
       scope: 'exam',
+      scorable: true,
       flags: ['required'],
       settings: [],
       structure: { answers: 'The correct answer.' }
@@ -5070,11 +5080,21 @@ test('field types lists the structure keys, and spells them out for one type', a
 });
 
 // Scorable question types were listed beside ordinary ones, which is how a
-// caller ends up asking for SingleSelect on a survey.
-test('field types narrows to one scope', async () => {
+// caller ends up asking for SingleSelect on a survey. The API's own word for
+// them is still `exam`, so the rows here say so; the CLI's is `evaluation`.
+test('field types narrows to one scope, the scored types under --scope evaluation', async () => {
+  const scored = [
+    'SingleSelect',
+    'MultiSelect',
+    'ImageSingleSelect',
+    'ImageMultiSelect',
+    'DropDownSelect',
+    'Rating',
+    'Nps'
+  ];
   const rows = [
     { type: 'TextField', scope: 'normal', flags: [], settings: [] },
-    { type: 'SingleSelect', scope: 'exam', flags: [], settings: [] }
+    ...scored.map((type) => ({ type, scope: 'exam', scorable: true, flags: [], settings: [] }))
   ];
   const client = {
     async request<T>(): Promise<T> {
@@ -5082,15 +5102,17 @@ test('field types narrows to one scope', async () => {
     }
   };
 
-  const exam = await cli(['field', 'types', '--scope', 'exam', '--output', 'json'], {
-    client,
-    env: { JINSHUJU_ACCESS_TOKEN: 't' }
-  });
+  const types = async (scope: string) => {
+    const result = await cli(['field', 'types', '--scope', scope, '--output', 'json'], {
+      client,
+      env: { JINSHUJU_ACCESS_TOKEN: 't' }
+    });
+    assert.equal(result.exitCode, 0, result.stderr);
+    return JSON.parse(result.stdout).data.map((row: { type: string }) => row.type);
+  };
 
-  assert.deepEqual(
-    JSON.parse(exam.stdout).data.map((row: { type: string }) => row.type),
-    ['SingleSelect']
-  );
+  assert.deepEqual(await types('evaluation'), scored);
+  assert.deepEqual(await types('normal'), ['TextField']);
 });
 
 /**
@@ -5949,7 +5971,7 @@ test('the values a flag takes are the ones openapi.yaml lists', async () => {
 
 /**
  * An example is what a caller copies, and an agent copies it exactly. One that
- * the API refuses — an exam setting it has no key for — teaches the refusal.
+ * the API refuses — a setting it has no key for — teaches the refusal.
  */
 test('every example in the help sends requests openapi.yaml takes', async () => {
   const { COMMANDS } = await import('./commands/index.js');

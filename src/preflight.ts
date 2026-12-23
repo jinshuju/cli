@@ -2,7 +2,7 @@ import { PreflightError, type Refusal } from './errors.js';
 import { OPERATIONS, SPEC_DATE } from './generated/operations.js';
 import type { HttpClient, HttpRequest } from './http.js';
 import { validate, type Issue } from './schema.js';
-import { operationOf, type OperationId } from './spec.js';
+import { operationOf, targetSchema, type OperationId } from './spec.js';
 import { isRecord } from './values.js';
 
 /**
@@ -68,6 +68,63 @@ export function preflight(request: HttpRequest): Refusal[] {
 }
 
 /**
+ * The most reasons `checkList` puts in front of a reader, as many as a refusal
+ * from the API shows; `--output json` carries them all.
+ */
+const MAX_SHOWN = 20;
+
+/**
+ * Every item of a list that goes out in more than one request, held to all the
+ * spec says of it before the first is sent.
+ *
+ * The look above lets through a key or a value this copy does not list: the API
+ * may have learned it, and when it has not, the one request is refused and
+ * nothing is lost. A list sent in parts has more to lose. An item the API
+ * refuses in the third part leaves the first two written, and sending the list
+ * again writes them twice. So here an unknown key, a value outside its list and
+ * a length out of range are refused too, at the price of an old CLI refusing
+ * what the API has learned since; `--as-is` is the way past it.
+ *
+ * An item is named by its position in the whole list, from 1, the way the API
+ * counts, beside the pointer, which counts from 0.
+ */
+export function checkList(id: OperationId, list: string, items: readonly unknown[], noun: string): void {
+  const schema = targetSchema({ operation: id, at: `${list}[]` });
+  const { method } = OPERATIONS[id];
+  const found = items.map((item, index) => {
+    const pointer = `/${list}/${index}`;
+    const refusals = new Map<string, Refusal>();
+    for (const issue of schema ? validate(schema, item, pointer) : []) {
+      const refusal = refusalOf(issue, method) ?? { pointer: issue.pointer, message: issue.message };
+      if (!refusals.has(refusal.pointer)) refusals.set(refusal.pointer, refusal);
+    }
+    for (const refusal of id === 'createQuestions' ? questionRules(item, pointer) : []) {
+      if (!refusals.has(refusal.pointer)) refusals.set(refusal.pointer, refusal);
+    }
+    return [...refusals.values()];
+  });
+  const refusals = found.flat();
+  if (refusals.length === 0) return;
+
+  const lines = found.flatMap((of, index) =>
+    of.map(({ pointer, message }) => `  ${noun} ${index + 1} (${pointer}): ${message}`)
+  );
+  const shown = lines.slice(0, MAX_SHOWN);
+  if (lines.length > shown.length) {
+    shown.push(`  … and ${lines.length - shown.length} more; --output json carries them all`);
+  }
+  const bad = found.filter((of) => of.length > 0).length;
+  throw new PreflightError(
+    [
+      `${bad} of ${items.length} ${noun}s would be refused, by ${specCopy()} this CLI shipped with:`,
+      ...shown,
+      `No ${noun} was sent. --as-is sends them anyway, for the API to judge by the spec it runs.`
+    ].join('\n'),
+    refusals
+  );
+}
+
+/**
  * The issues a newer spec could not have made right, as refusals; the rest
  * as nothing. A key the schema does not list, a value outside its list, a
  * range or a length may all have grown since this copy was fetched, and a
@@ -118,10 +175,55 @@ function ownRules(id: OperationId, body: unknown): Refusal[] {
   return refusals;
 }
 
+/**
+ * What openapi.yaml says of a question only in words, since the schema types
+ * `correct_answer` for every type at once: which types take `choices`, and what
+ * the answer to each is. A type this copy does not list is held to nothing, and
+ * how many blanks a label has is the API's to count.
+ */
+function questionRules(question: unknown, pointer: string): Refusal[] {
+  if (!isRecord(question)) return [];
+  const { type, choices, correct_answer: answer } = question;
+  const picks = type === 'single_choice' || type === 'multiple_choice';
+  if (!picks && type !== 'true_or_false' && type !== 'fill_in_blank' && type !== 'short_answer') return [];
+
+  const refusals: Refusal[] = [];
+  if (picks && choices === undefined) {
+    refusals.push({ pointer: `${pointer}/choices`, message: `is required on ${type}` });
+  }
+  if (!picks && choices !== undefined) {
+    refusals.push({ pointer: `${pointer}/choices`, message: 'goes only on single_choice and multiple_choice' });
+  }
+
+  const keys = Array.isArray(choices) ? choices.map((choice) => (isRecord(choice) ? choice.key : undefined)) : [];
+  // Without the choices there is nothing to hold the key to, and that is said above.
+  const isKey = (value: unknown) => typeof value === 'string' && (keys.length === 0 || keys.includes(value));
+  const isList = (value: unknown, each: (item: unknown) => boolean) =>
+    Array.isArray(value) && value.length > 0 && value.every(each);
+  const wanted = {
+    single_choice: { fits: isKey(answer), as: 'the key of one of its choices, "A"' },
+    multiple_choice: { fits: isList(answer, isKey), as: 'a list of keys of its choices, ["A", "C"]' },
+    true_or_false: { fits: typeof answer === 'boolean', as: 'true or false' },
+    fill_in_blank: {
+      fits: isList(answer, (blank) => isList(blank, (accepted) => typeof accepted === 'string')),
+      as: 'a list per blank of the answers it accepts, [["119", "one one nine"], ["120"]]'
+    },
+    short_answer: { fits: answer === undefined || answer === null || typeof answer === 'string', as: 'text' }
+  }[type];
+  if (!wanted.fits) {
+    const got = answer === undefined ? 'and is missing' : `got ${JSON.stringify(answer)}`;
+    refusals.push({ pointer: `${pointer}/correct_answer`, message: `on ${type} must be ${wanted.as}, ${got}` });
+  }
+  return refusals;
+}
+
+function specCopy(): string {
+  return SPEC_DATE === undefined ? 'the openapi.yaml' : `the openapi.yaml of ${SPEC_DATE}`;
+}
+
 function describe(refusals: readonly Refusal[]): string {
-  const copy = SPEC_DATE === undefined ? 'the openapi.yaml' : `the openapi.yaml of ${SPEC_DATE}`;
   return [
-    `the payload would be refused, by ${copy} this CLI shipped with:`,
+    `the payload would be refused, by ${specCopy()} this CLI shipped with:`,
     ...refusals.map(({ pointer, message }) => `  ${pointer || '/'}: ${message}`),
     'The request was not sent. --as-is sends it anyway, for the API to judge by the spec it runs.'
   ].join('\n');

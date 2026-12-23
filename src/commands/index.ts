@@ -15,6 +15,7 @@ import { COMMENT } from './comment.js';
 import { DATA_ENHANCEMENT, DATA_ENHANCEMENT_NOTE } from './data-enhancement.js';
 import { EMAIL } from './email.js';
 import { ENTRY } from './entry.js';
+import { EXAM, EXAM_NOTE } from './exam.js';
 import { FIELD } from './field.js';
 import { FILL_PAGE } from './fill-page.js';
 import { FOLDER } from './folder.js';
@@ -103,6 +104,11 @@ export const RESOURCES: readonly Resource[] = [
     ].join('\n')
   },
   {
+    name: 'exam',
+    summary: 'Exams (考试): question banks, their questions, and exams drawn from them',
+    note: EXAM_NOTE
+  },
+  {
     name: 'fill-page',
     summary: 'Fill in a form through its fill link',
     note:
@@ -145,6 +151,7 @@ export const COMMANDS: readonly Command[] = [
   ...NOTIFICATION,
   ...ROUTINE,
   ...CHECKIN,
+  ...EXAM,
   ...FILL_PAGE,
   ...TRADE,
   ...SMS,

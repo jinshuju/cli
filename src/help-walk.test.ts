@@ -32,7 +32,10 @@ const PICKED_BY_ARGUMENT: Record<string, readonly string[]> = {
  * why it stays so. A list whose items a schema does describe belongs in the
  * command's `body.items` instead.
  */
-const UNTYPED_LISTS: Record<string, string> = {};
+const UNTYPED_LISTS: Record<string, string> = {
+  'createQuestions correct_answer': 'what it holds turns on the question type, which its description spells out',
+  'updateQuestion correct_answer': 'what it holds turns on the question type, which its description spells out'
+};
 
 interface Answer {
   readonly operation: string;

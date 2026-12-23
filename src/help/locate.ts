@@ -31,7 +31,7 @@ interface LocateOptions {
   readonly ask?: string;
   readonly source: SpecSource;
   readonly staleSince?: number;
-  /** Keys the command sends to another operation instead: `exam_setting` on form edit. */
+  /** Keys the command sends to another operation instead: `evaluation_setting` on form edit. */
   readonly keys?: Readonly<Record<string, PayloadTarget['operation']>>;
   /** The command takes positional arguments, so a word after --help may have been meant as one. */
   readonly takesArguments?: boolean;

@@ -7,7 +7,7 @@ import { UsageError } from './errors.js';
  * with a type and without an api_code. Which types exist, which a table takes,
  * which a scene allows and what each one needs is the server's vocabulary, and
  * `jinshuju field types` reads it from there. A copy kept here was already
- * wrong once — it refused every question type an exam scene has — and would be
+ * wrong once — it refused every question type a scored form has — and would be
  * wrong again the next time the server learned a type.
  */
 

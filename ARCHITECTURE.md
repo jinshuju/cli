@@ -49,7 +49,7 @@ src/
     shared.ts       what more than one resource builds requests from: paths, filters, paging
     upload.ts       a file on disk as a multipart request
     account.ts folder.ts form.ts table.ts field.ts view.ts entry.ts comment.ts opensearch.ts
-    routine.ts trade.ts sms.ts notification.ts artifact.ts
+    routine.ts trade.ts sms.ts notification.ts artifact.ts exam.ts
                     one table of commands per resource
     local.ts        the auth and config commands, in the table so they have help
   local.ts          runs the auth and config commands (they never reach the API)
@@ -149,7 +149,7 @@ A `Command` is data, not a class:
 | `text`                                          | hints the text renderer cannot read off the payload: the listing key, the lists worth breaking a table for   |
 
 A command has one of `request` and `run`, never both. `run` exists for form
-create with an exam settings block (two requests, and the second may be
+create with an evaluation settings block (two requests, and the second may be
 refused after the first landed), for uploads that produce an id the real
 request needs, for `entry import --wait`, and for the field writes that read
 first: `field remove` and `field update` with choices ask whether what they
@@ -215,7 +215,18 @@ when it reads off the payload alone: whether a field update may carry
 `--as-is` sends a body anyway, and a refusal names the day `spec/fetched-on`
 records, so a copy that has fallen behind can be told from a payload that is
 wrong. A command that makes two requests asks the same look about its second
-before its first has written, through the client's `check`. Path and query
+before its first has written, through the client's `check`.
+
+A list sent in parts is held to more. `exam question add` splits its questions
+into requests of 500, each added whole or not at all, so one the API refuses in
+the third leaves the first two written. `preflight.checkList` therefore holds
+every question to all the spec says of it before the first is sent, a key or a
+value this copy does not list included, and to the two rules the spec states
+only in words: which types take `choices`, and what `correct_answer` is for each.
+`--as-is` skips it. What still comes back refused is told for the whole list:
+the positions in the API's reasons are moved to it, in `body` too.
+
+Path and query
 are different. They come from the CLI's own flags, a new parameter needs a
 new release anyway, and they are held only to their type, never to a range or
 a list that may grow.
@@ -223,7 +234,7 @@ a list that may grow.
 The tests hold every request the command tests send, and every example in the
 help, to the spec — the body and the documents the query carries included —
 with `src/testing/conformance.ts`, which ships with nothing. That is where a body the CLI puts together itself is
-checked, and how a `form edit` example sending an `exam_setting` key the API
+checked, and how a `form edit` example sending a settings key the API
 has no use for was found.
 
 When the spec changes under the CLI, the failure is loud: an operation the CLI
@@ -270,7 +281,7 @@ table, which keeps no descriptions.
   is `replaceTableEntry`), and `at` saying where in that operation's body the
   command puts what it was given (`field add` puts it in `fields.add[]`).
   `keys` names what the command takes out of the payload and sends elsewhere:
-  `exam_setting` on `form create` and `form edit`. `pick` chooses by an
+  `evaluation_setting` on `form create` and `form edit`. `pick` chooses by an
   argument where no flag can say (`fill-page submit`'s link: `/f`, `/v`, `/pf`); the
   request picks with the same function. `items` names the schemas of a list
   openapi.yaml leaves untyped (`fields` on `form create`), until the spec types
@@ -327,7 +338,7 @@ items`); for a key, only the paragraphs that name it (`table edit` refuses
   a `$ref`; one written out in place is summed up (`array of string`,
   `object: key1, key2, …`, `string [a | b]`) with the first sentence of its
   description, a union inside it listed one level down, its values all listed
-  (`enum` in JSON). A key several shapes share (`answers` on a dozen question
+  (`enum` in JSON). A key several shapes share (`choices` on a dozen field
   types) lists each distinct schema once, is required only when every shape
   has it and requires it, and takes `[]` when its shapes are lists
   (`fields.add[].choices[].value`). The next step under a list goes through its

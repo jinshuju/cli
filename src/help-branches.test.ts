@@ -13,16 +13,16 @@ const options = { command: 'jinshuju form edit', source };
 const fieldAdd = { operation: 'updateForm', at: 'fields.add[]' } as const;
 
 test('a key several shapes share lists each way to write it, once', () => {
-  const doc = locate(document, { operation: 'updateForm' }, 'fields.add[].answers', options);
+  const doc = locate(document, { operation: 'updateForm' }, 'fields.add[].choices', options);
   const variants = doc.schema.variants as Record<string, unknown>[];
   assert.ok(variants.length >= 2);
   const types = variants.map((variant) => String(variant.type));
-  for (const type of types) assert.match(type, /^array of .*AnswerInput/);
+  for (const type of types) assert.match(type, /^array of .*ChoiceInput/);
   assert.equal(new Set(variants.map((variant) => JSON.stringify(variant))).size, variants.length);
   assert.ok(variants.every((variant) => typeof variant.summary === 'string'));
   const text = render(doc, 'text');
   assert.doesNotMatch(text, /^ {2}one of several shapes$/m);
-  assert.match(text, /^ {2}array of .*AnswerInput.*minItems 1.* — Correct answers/m);
+  assert.match(text, /^ {2}array of .*ChoiceInput.*minItems 1.* — Choices/m);
 });
 
 test('a list several shapes share takes [] (choices[], answers[] under fields.add[])', () => {

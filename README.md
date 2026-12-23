@@ -83,9 +83,9 @@ field — the server assigns it.
 
 ```bash
 jinshuju form create --json @form.json --scene registry --layout card --folder Fd2xK8
-jinshuju form create --json @exam.json --type exam        # the payload may carry exam_setting
-jinshuju form edit Kp7mQ2 --json '{"exam_setting":{"limited_time":45}}'
-jinshuju form get Kp7mQ2 --include exam_setting          # reads it back with the form
+jinshuju form create --json @evaluation.json --type evaluation   # the payload may carry evaluation_setting
+jinshuju form edit Kp7mQ2 --json '{"evaluation_setting":{"limited_time":45}}'
+jinshuju field types --scope evaluation                  # the scored question types an evaluation takes
 
 jinshuju form create --json '{
   "name": "Event signup",
@@ -96,15 +96,15 @@ jinshuju form create --json '{
 }'
 ```
 
-`--type exam` and `--type evaluation` select both the scene and the settings
+`--type evaluation` selects both the scene and the settings
 block that belongs to it. That settings block has an endpoint of its own, so a
 payload carrying it becomes two requests — and the general form update does not
 recognise the key at all (it reads only `name`, `description`, `setting`,
 `fields`, `field_rules`, `redirect_rules` and `layout`), so without the dispatch
-`exam_setting` would be dropped in silence.
+`evaluation_setting` would be dropped in silence.
 
 The settings block is always sent first. It is the half that can be rejected —
-"this is not an exam form" — and sending it first is what guarantees a rejection
+"this is not an evaluation" — and sending it first is what guarantees a rejection
 leaves every other change unsent.
 
 ### When the form takes entries
@@ -377,6 +377,28 @@ can and lists the others in `errors` by index. Values are written as
 `entry create` writes them, a choice by its code or its text. A field of a type
 that cannot be preset, such as an attachment, is refused by name. Only a manager
 of the form can, and the form's account needs 数据预填写 in its plan.
+
+## Exams (考试)
+
+An exam draws its questions from question banks. It is not a form: `exam` has
+its own commands, and the `form` commands do not reach it.
+
+```bash
+jinshuju exam bank create 消防题库                       # answers the bank's token
+jinshuju exam question add --bank aB3dE5 --json @questions.json
+jinshuju exam question list --bank aB3dE5 --type single_choice --level easy --tag 消防
+jinshuju exam create --json '{"name":"安全考试","time_limit_minutes":30,"result_visibility":"score","paper":{"rules":[{"type":"random","question_bank":"aB3dE5","question_type":"single_choice","count":20,"score":2}]}}'
+jinshuju exam get Ex4mT7                                # its rules, and how many questions each can draw from
+jinshuju exam edit Ex4mT7 --json '{"time_limit_minutes":45}'
+```
+
+`exam question add` takes a list of questions, or `{"questions": [...]}`, of any
+length, and sends them in order, 500 to a request. Every question is checked
+first, and one that does not pass keeps all of them from being sent. A request
+is added whole or not at all. When the API refuses one, the ones after it are
+not sent, and the error says how many questions went in before it and names each
+wrong one by its position in the whole file, from 1. Adding a question twice
+keeps both, so go on from where it stopped rather than from the top.
 
 ## Routines (自动任务)
 

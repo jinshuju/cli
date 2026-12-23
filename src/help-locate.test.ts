@@ -57,20 +57,20 @@ test('a top-level key brings every rule of the schema, unfiltered', () => {
 test('`.` is the payload as a whole, with its keys and the ones sent elsewhere', () => {
   const doc = locate(document, { operation: 'updateForm' }, '.', {
     ...options,
-    keys: { exam_setting: 'updateExamSetting' }
+    keys: { evaluation_setting: 'updateEvaluationSetting' }
   });
   const names = doc.keys.map((key) => key.name);
-  for (const name of ['name', 'fields', 'setting', 'field_rules', 'exam_setting'])
+  for (const name of ['name', 'fields', 'setting', 'field_rules', 'evaluation_setting'])
     assert.ok(names.includes(name), name);
   assert.equal(doc.rules[0]?.schema, 'operation');
 });
 
 test('a key sent elsewhere is read from the operation it goes to', () => {
-  const doc = locate(document, { operation: 'updateForm' }, 'exam_setting.limited_time', {
+  const doc = locate(document, { operation: 'updateForm' }, 'evaluation_setting.limited_time', {
     ...options,
-    keys: { exam_setting: 'updateExamSetting' }
+    keys: { evaluation_setting: 'updateEvaluationSetting' }
   });
-  assert.equal(doc.operation, 'updateExamSetting');
+  assert.equal(doc.operation, 'updateEvaluationSetting');
   assert.match(String(doc.schema.type), /integer/);
 });
 
@@ -184,7 +184,7 @@ test('the next step under a list goes through its items', () => {
 });
 
 test('a list openapi.yaml gives no items for takes the schemas the command names, until the spec has its own', () => {
-  const items = { fields: ['FieldInput', 'ExamFieldInput', 'EvaluationFieldInput'] };
+  const items = { fields: ['FieldInput', 'EvaluationFieldInput'] };
   assert.throws(() => locate(document, { operation: 'createForm' }, 'fields[].type', options), UsageError);
   const doc = locate(document, { operation: 'createForm' }, 'fields[].type', { ...options, items });
   assert.equal(doc.schema.required, true);

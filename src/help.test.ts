@@ -156,14 +156,15 @@ test('package bin points to the executable wrapper, in the form npm publishes', 
 // A flag named `<json>` says nothing about what goes in it. Every command that
 // declares a payload has to show it, and show the way to what the fields take —
 // the part of the shape no example can carry: the field types, for a routine's
-// conditions the values a condition on each field takes, or for a lucky wheel
-// the fields of the form its winners are found by.
+// conditions the values a condition on each field takes, for a lucky wheel the
+// fields of the form its winners are found by, or for an exam, which has no
+// fields, the question banks and questions it names.
 for (const command of COMMANDS.filter((entry) => entry.payload?.length)) {
   test(`${command.path.join(' ')} --help shows the payload it expects`, async () => {
     const result = await runCli([...command.path, '--help']);
 
     assert.match(result.stdout, /Payload:/);
-    assert.match(result.stdout, /jinshuju field (types|filterable|list)/);
+    assert.match(result.stdout, /jinshuju (field (types|filterable|list)|exam (bank|question) list)/);
   });
 }
 
@@ -221,7 +222,7 @@ test('--version reports the version the package was published as', async () => {
 test('a command that takes JSON lists its top-level keys in help, and how to ask about one', async () => {
   const { stdout } = await runCli(['form', 'edit', '--help'], { fetch: watching });
   const payload = stdout.split('Payload:\n')[1] ?? '';
-  assert.match(payload, /^  Keys: .*\bsetting\b.*\bexam_setting\b/m);
+  assert.match(payload, /^  Keys: .*\bsetting\b.*\bevaluation_setting\b/m);
   assert.match(payload, /`jinshuju form edit --help <key>` describes one key/);
   const entry = await runCli(['entry', 'create', '--help'], { fetch: watching });
   assert.match(entry.stdout, /Keys: field api_codes/);

@@ -116,10 +116,10 @@ test('an operation that lost the part a command writes into is as gone for that 
 });
 
 test('a key sent to an operation of its own is all that is lost with it', async () => {
-  const api = served((document) => dropOperation(document, 'updateExamSetting'));
+  const api = served((document) => dropOperation(document, 'updateEvaluationSetting'));
   assert.match(
-    await gone(api, ['form', 'edit', '--help', 'exam_setting']),
-    /no longer has updateExamSetting .*`jinshuju form edit` sends exam_setting there, so exam_setting cannot be set for now/
+    await gone(api, ['form', 'edit', '--help', 'evaluation_setting']),
+    /no longer has updateEvaluationSetting .*`jinshuju form edit` sends evaluation_setting there, so evaluation_setting cannot be set for now/
   );
   assert.equal((await api.ask(SETTING)).exitCode, 0);
 });

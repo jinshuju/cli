@@ -213,7 +213,16 @@ function placed(
   return new Map(slots.flatMap((slot, at) => ('added' in slot ? [[at, list.indexOf(at)] as const] : [])));
 }
 
-export const FIELD_SCOPES = ['normal', 'exam', 'customized'] as const;
+/**
+ * The two kinds of field type, each told by what the API says of a type. The
+ * scored question types an evaluation takes are the ones marked `scorable`:
+ * the API's own `scope` still calls them `exam`, a word that now means the
+ * `exam` commands and no kind of form.
+ */
+const FIELD_SCOPES: Record<string, (row: Record<string, unknown>) => boolean> = {
+  normal: (row) => row.scope === 'normal',
+  evaluation: (row) => row.scorable === true
+};
 
 /**
  * A listing has to stay scannable and one type has to be readable, and those
@@ -337,7 +346,7 @@ export const FIELD: readonly Command[] = [
       'A field reads back with the `type` it was written with; `read_as` is the name an older API ' +
       'version read it as, which this CLI does not ask for. ' +
       'Name one type to see its structure described in full. A table holds far fewer types ' +
-      'than a form, and a scorable question type only belongs to a form that scores answers. ' +
+      'than a form, and a scorable question type only belongs to an evaluation (`--scope evaluation`). ' +
       '`value` is what an entry writes into the type: `example` is a value it takes, exact under ' +
       '--output json, and `note` what the example cannot show.',
     args: [{ name: 'type', required: false, description: 'One type name, e.g. RadioButton' }],
@@ -346,9 +355,9 @@ export const FIELD: readonly Command[] = [
       {
         name: '--scope',
         type: 'string',
-        choices: FIELD_SCOPES,
+        choices: Object.keys(FIELD_SCOPES),
         placeholder: '<scope>',
-        description: `Only types of this scope: ${FIELD_SCOPES.join(', ')}`
+        description: 'Only types of this scope: normal, or evaluation for the scored question types an evaluation takes'
       }
     ],
     request: (input) => {
@@ -361,14 +370,14 @@ export const FIELD: readonly Command[] = [
       const rows = Array.isArray((body as { data?: unknown }).data)
         ? (body as { data: Record<string, unknown>[] }).data
         : [body as Record<string, unknown>];
-      const scope = input.options.scope as string | undefined;
-      return { data: scope ? rows.filter((row) => row.scope === scope) : rows };
+      const inScope = FIELD_SCOPES[input.options.scope as string];
+      return { data: inScope ? rows.filter(inScope) : rows };
     },
     render: fieldTypesForReading,
     examples: [
       'jinshuju field types',
       'jinshuju field types --kind table',
-      'jinshuju field types --scope exam',
+      'jinshuju field types --scope evaluation',
       'jinshuju field types CascadeDropDown'
     ]
   },

@@ -277,7 +277,7 @@ export function given<T extends Record<string, unknown>>(body: T): Partial<T> {
  *
  * The obvious spelling — spread the payload, then assign each flag — writes
  * `undefined` for every flag the caller left out, and that erases whatever the
- * payload said. Someone asking for an exam form through --json got a plain one
+ * payload said. Someone asking for an evaluation through --json got a plain one
  * and no error. Only the flags that were given may override.
  */
 export function overriding(payload: Record<string, unknown>, flags: Record<string, unknown>): Record<string, unknown> {

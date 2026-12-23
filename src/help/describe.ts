@@ -173,7 +173,7 @@ export function keysOf(
     });
 }
 
-/** The keys the command sends to an operation of their own (`exam_setting`). */
+/** The keys the command sends to an operation of their own (`evaluation_setting`). */
 export function extraKeys(keys: Readonly<Record<string, string>> | undefined): KeyLine[] {
   return Object.entries(keys ?? {}).map(([name, operation]) => ({
     name,

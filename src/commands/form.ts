@@ -117,13 +117,7 @@ const FORM_INCLUDES: Record<string, string> = {
   redirect_rules: 'include_redirect_rules',
   extended: 'include_extended_attributes',
   transactions: 'include_transactions',
-  analytics: 'include_analytics',
-  // An exam form's exam settings, under the key `form edit` writes them by;
-  // any other form carries nothing for it. The one name here that is the key
-  // itself: `exam` alone reads as the scene, and this list already has
-  // `setting`, which it sits beside. An OAuth token needs the form_setting
-  // scope, which the CLI's own login asks for.
-  exam_setting: 'include_exam_setting'
+  analytics: 'include_analytics'
 };
 
 const INCLUDE_OPTION: OptionSpec = {
@@ -172,7 +166,7 @@ const WHEEL_FORTUNE_PAYLOAD: readonly string[] = [
   '',
   'The lucky wheel is a paid add-on. "confirm_form_app_trial": true starts the',
   "account's free trial, once per account, so ask its owner first. Turning the",
-  'wheel on while the form ends with something else — a redirect, an exam score,',
+  'wheel on while the form ends with something else — a redirect, an evaluation report,',
   'a red envelope — is refused until "confirm_ending_conflicts": true, which',
   'switches the ending to a message as the editor does.',
   '',
@@ -469,7 +463,6 @@ const FORM_SCENES = bodyChoices('createForm', 'scene');
  */
 const FORM_TYPES: Record<string, { scene?: string; settingKey?: string; operation?: OperationId }> = {
   normal: {},
-  exam: { scene: 'exam', settingKey: 'exam_setting', operation: 'updateExamSetting' },
   evaluation: { scene: 'evaluation', settingKey: 'evaluation_setting', operation: 'updateEvaluationSetting' }
 };
 
@@ -568,32 +561,27 @@ export const FORM: readonly Command[] = [
     description:
       'The form carries its setting already. --include adds the blocks that are separate reads ' +
       'otherwise, so asking for a form and its rules is one round trip. analytics says which ' +
-      'statistics each field takes, which is what the analysis reads validate against. ' +
-      "exam_setting is an exam form's, read back in the shape `form edit` writes it. `fields` " +
+      'statistics each field takes, which is what the analysis reads validate against. `fields` ' +
       'is a list of fields, each with its api_code and in the shape `field update` takes, so a ' +
       'field read here goes back as it came.',
     args: [{ name: 'form', required: true, description: 'Form token, six letters and digits, e.g. Kp7mQ2' }],
     options: [INCLUDE_OPTION],
     request: (input) => call('getForm', { path: { form_token: input.args.form }, query: includes(input) }),
-    examples: [
-      'jinshuju form get Kp7mQ2',
-      'jinshuju form get Kp7mQ2 --include theme,rules,analytics',
-      'jinshuju form get Kp7mQ2 --include exam_setting'
-    ]
+    examples: ['jinshuju form get Kp7mQ2', 'jinshuju form get Kp7mQ2 --include theme,rules,analytics']
   },
   {
     path: ['form', 'create'],
     body: {
       cases: [{ target: { operation: 'createForm' } }],
-      keys: { exam_setting: 'updateExamSetting', evaluation_setting: 'updateEvaluationSetting' },
-      items: { fields: ['FieldInput', 'ExamFieldInput', 'EvaluationFieldInput'] },
+      keys: { evaluation_setting: 'updateEvaluationSetting' },
+      items: { fields: ['FieldInput', 'EvaluationFieldInput'] },
       given: { scene: 'flag --scene or --type', folder_token: 'flag --folder' }
     },
     summary: 'Create a form',
     description:
       'Field types use the API v1 names. Run `jinshuju field types` for the full list and what each ' +
       'one accepts. Do not pass api_code: the backend generates it. The scene decides what kind of ' +
-      'form it is — an exam scores its answers, a reservation holds slots — and the card layout ' +
+      'form it is — an evaluation scores its answers, a reservation holds slots — and the card layout ' +
       'refuses the field types it cannot show.',
     payload: FORM_PAYLOAD,
     options: [
@@ -604,7 +592,7 @@ export const FORM: readonly Command[] = [
         choices: Object.keys(FORM_TYPES),
         placeholder: '<type>',
         description:
-          'normal, exam or evaluation. An exam or evaluation also takes its own settings block in the payload'
+          'normal or evaluation. An evaluation also takes its own settings block, evaluation_setting, in the payload'
       },
       {
         name: '--scene',
@@ -645,7 +633,7 @@ export const FORM: readonly Command[] = [
     },
     examples: [
       'jinshuju form create --json @form.json',
-      'jinshuju form create --json @exam.json --type exam',
+      'jinshuju form create --json @evaluation.json --type evaluation',
       'cat form.json | jinshuju form create --json -'
     ]
   },
@@ -653,7 +641,7 @@ export const FORM: readonly Command[] = [
     path: ['form', 'edit'],
     body: {
       cases: [{ target: { operation: 'updateForm' } }],
-      keys: { exam_setting: 'updateExamSetting', evaluation_setting: 'updateEvaluationSetting' }
+      keys: { evaluation_setting: 'updateEvaluationSetting' }
     },
     summary: 'Edit a form',
     description:
@@ -699,7 +687,7 @@ export const FORM: readonly Command[] = [
       'jinshuju form edit Kp7mQ2 --json \'{"setting":{"daily_repeat_close_rule":{"time_periods":[{"start_time":{"hour":11,"minute":0},"end_time":{"hour":12,"minute":40}}]}}}\'',
       'jinshuju form edit Kp7mQ2 --json \'{"setting":{"wording":{"submit":"立即报名"}}}\'',
       'jinshuju form edit Kp7mQ2 --json \'{"layout":"card"}\'',
-      'jinshuju form edit Kp7mQ2 --json \'{"exam_setting":{"limited_time":30}}\''
+      'jinshuju form edit Kp7mQ2 --json \'{"evaluation_setting":{"limited_time":30}}\''
     ]
   },
   {

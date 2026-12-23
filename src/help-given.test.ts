@@ -53,7 +53,8 @@ const UNMARKED: Record<string, string> = {
   'field check': 'its arguments are items of their own, beside the ones in --json',
   'field preview-convert': 'its arguments are items of their own, beside the ones in --json',
   'entry create': '--attach names the field it fills, any api_code',
-  'entry update': '--attach names the field it fills, any api_code'
+  'entry update': '--attach names the field it fills, any api_code',
+  'exam question add': 'its JSON is a list of questions, and --bank goes in the path'
 };
 
 /** The paths of the values in a payload, as --help writes them: `prizes[].prize_image_id`. */

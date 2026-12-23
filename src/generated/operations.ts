@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-18';
+export const SPEC_DATE: string | undefined = '2026-12-23';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -31,6 +31,7 @@ export type OperationId =
   | 'createEntryComment'
   | 'createEntryImport'
   | 'createEntryLegacy'
+  | 'createExamination'
   | 'createExtendedAttribute'
   | 'createFillFormEntry'
   | 'createFillPseudoFormEntry'
@@ -48,6 +49,8 @@ export type OperationId =
   | 'createOpensearchQuery'
   | 'createPseudoForm'
   | 'createPseudoFormsBatch'
+  | 'createQuestionBank'
+  | 'createQuestions'
   | 'createRoom'
   | 'createRoutine'
   | 'createSmsSignature'
@@ -64,6 +67,7 @@ export type OperationId =
   | 'deleteEntriesBatch'
   | 'deleteEntry'
   | 'deleteEntryComment'
+  | 'deleteExamination'
   | 'deleteExtendedAttribute'
   | 'deleteForm'
   | 'deleteFormCooperator'
@@ -77,6 +81,8 @@ export type OperationId =
   | 'deleteOpensearchQuery'
   | 'deletePseudoForm'
   | 'deletePseudoFormsBatch'
+  | 'deleteQuestion'
+  | 'deleteQuestionBank'
   | 'deleteRoutine'
   | 'deleteSmsSignature'
   | 'deleteSmsTemplate'
@@ -101,7 +107,7 @@ export type OperationId =
   | 'getEntryStateFlow'
   | 'getEntryStats'
   | 'getEvaluationSetting'
-  | 'getExamSetting'
+  | 'getExamination'
   | 'getFieldType'
   | 'getFillFormPage'
   | 'getFillPseudoFormPage'
@@ -119,6 +125,7 @@ export type OperationId =
   | 'getOpenResult'
   | 'getOpensearchQuery'
   | 'getPublishedArtifact'
+  | 'getQuestionBank'
   | 'getQuickpaySetting'
   | 'getRegistrySetting'
   | 'getRoom'
@@ -144,6 +151,7 @@ export type OperationId =
   | 'listEntries'
   | 'listEntryAuditTrails'
   | 'listEntryComments'
+  | 'listExaminations'
   | 'listExtendedAttributes'
   | 'listFieldRules'
   | 'listFieldTypes'
@@ -166,6 +174,8 @@ export type OperationId =
   | 'listOpensearchQueries'
   | 'listOpensearchQuerySuggestions'
   | 'listPseudoForms'
+  | 'listQuestionBanks'
+  | 'listQuestions'
   | 'listRedirectRules'
   | 'listRoomItems'
   | 'listRooms'
@@ -232,7 +242,7 @@ export type OperationId =
   | 'updateEntryStateFlow'
   | 'updateEntryViaPost'
   | 'updateEvaluationSetting'
-  | 'updateExamSetting'
+  | 'updateExamination'
   | 'updateForm'
   | 'updateFormCooperator'
   | 'updateFormSetting'
@@ -245,6 +255,8 @@ export type OperationId =
   | 'updateOpensearchQuery'
   | 'updatePseudoForm'
   | 'updatePublishedArtifact'
+  | 'updateQuestion'
+  | 'updateQuestionBank'
   | 'updateQuickpaySetting'
   | 'updateRegistrySetting'
   | 'updateRoom'
@@ -568,6 +580,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
     body: { required: true, content: { 'application/json': { $ref: 'EntryInput' } } }
   },
+  createExamination: {
+    method: 'POST',
+    path: '/exam/examinations',
+    parameters: [],
+    body: { required: true, content: { 'application/json': { $ref: 'ExamExaminationInput' } } }
+  },
   createExtendedAttribute: {
     method: 'POST',
     path: '/forms/{form_token}/extended_attributes',
@@ -712,7 +730,7 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
             { $ref: 'OpensearchQueryInput' },
             {
               type: 'object',
-              required: ['form_token', 'name', 'display_field_rules'],
+              required: ['form_token', 'name', 'search_field_rules', 'display_field_rules'],
               properties: { form_token: { type: 'string' } }
             }
           ]
@@ -737,6 +755,30 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
           type: 'object',
           required: ['pseudo_forms'],
           properties: { pseudo_forms: { type: 'array', minItems: 1, maxItems: 200, items: {} } },
+          additionalProperties: false
+        }
+      }
+    }
+  },
+  createQuestionBank: {
+    method: 'POST',
+    path: '/exam/question_banks',
+    parameters: [],
+    body: { required: true, content: { 'application/json': { $ref: 'ExamQuestionBankInput' } } }
+  },
+  createQuestions: {
+    method: 'POST',
+    path: '/exam/question_banks/{question_bank_token}/questions',
+    parameters: [{ name: 'question_bank_token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          type: 'object',
+          required: ['questions'],
+          properties: {
+            questions: { type: 'array', minItems: 1, maxItems: 500, items: { $ref: 'ExamQuestionInput' } }
+          },
           additionalProperties: false
         }
       }
@@ -872,6 +914,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'comment_id', in: 'path', required: true, schema: { type: 'string' } }
     ]
   },
+  deleteExamination: {
+    method: 'DELETE',
+    path: '/exam/examinations/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
+  },
   deleteExtendedAttribute: {
     method: 'DELETE',
     path: '/forms/{form_token}/extended_attributes/{id}',
@@ -976,6 +1023,16 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
         }
       }
     }
+  },
+  deleteQuestion: {
+    method: 'DELETE',
+    path: '/exam/questions/{id}',
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }]
+  },
+  deleteQuestionBank: {
+    method: 'DELETE',
+    path: '/exam/question_banks/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   deleteRoutine: {
     method: 'DELETE',
@@ -1184,10 +1241,10 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms/{form_token}/evaluation_setting',
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
   },
-  getExamSetting: {
+  getExamination: {
     method: 'GET',
-    path: '/forms/{form_token}/exam_setting',
-    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
+    path: '/exam/examinations/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   getFieldType: {
     method: 'GET',
@@ -1227,7 +1284,6 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
       { name: 'include_field_rules', in: 'query', schema: { type: 'boolean' } },
       { name: 'include_redirect_rules', in: 'query', schema: { type: 'boolean' } },
       { name: 'include_extended_attributes', in: 'query', schema: { type: 'boolean' } },
-      { name: 'include_exam_setting', in: 'query', schema: { type: 'boolean' } },
       { name: 'include_evaluation_setting', in: 'query', schema: { type: 'boolean' } },
       { name: 'include_transactions', in: 'query', schema: { type: 'boolean' } }
     ]
@@ -1291,6 +1347,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     method: 'GET',
     path: '/artifacts/{artifact_id}/published_artifact',
     parameters: [{ name: 'artifact_id', in: 'path', required: true, schema: { type: 'string' } }]
+  },
+  getQuestionBank: {
+    method: 'GET',
+    path: '/exam/question_banks/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   getQuickpaySetting: {
     method: 'GET',
@@ -1505,6 +1566,16 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [
       { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
       { name: 'serial_number', in: 'path', required: true, schema: { type: 'integer' } }
+    ]
+  },
+  listExaminations: {
+    method: 'GET',
+    path: '/exam/examinations',
+    parameters: [
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
     ]
   },
   listExtendedAttributes: {
@@ -1726,6 +1797,30 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms/{form_token}/pseudo_forms',
     parameters: [
       { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
+  listQuestionBanks: {
+    method: 'GET',
+    path: '/exam/question_banks',
+    parameters: [
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
+  listQuestions: {
+    method: 'GET',
+    path: '/exam/question_banks/{question_bank_token}/questions',
+    parameters: [
+      { name: 'question_bank_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'type', in: 'query', schema: { $ref: 'ExamQuestionType' } },
+      { name: 'level', in: 'query', schema: { $ref: 'ExamQuestionLevel' } },
+      { name: 'tag', in: 'query', schema: { type: 'string' } },
       { name: 'limit', in: 'query', schema: { type: 'integer' } },
       { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
       { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
@@ -2514,11 +2609,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
     body: { required: true, content: { 'application/json': { $ref: 'EvaluationSettingInput' } } }
   },
-  updateExamSetting: {
+  updateExamination: {
     method: 'PATCH',
-    path: '/forms/{form_token}/exam_setting',
-    parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }],
-    body: { required: true, content: { 'application/json': { $ref: 'ExamSettingInput' } } }
+    path: '/exam/examinations/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'ExamExaminationUpdateInput' } } }
   },
   updateForm: {
     method: 'PATCH',
@@ -2627,6 +2722,18 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/artifacts/{artifact_id}/published_artifact',
     parameters: [{ name: 'artifact_id', in: 'path', required: true, schema: { type: 'string' } }],
     body: { required: true, content: { 'application/json': { $ref: 'PublishedArtifactInput' } } }
+  },
+  updateQuestion: {
+    method: 'PATCH',
+    path: '/exam/questions/{id}',
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'ExamQuestionUpdateInput' } } }
+  },
+  updateQuestionBank: {
+    method: 'PATCH',
+    path: '/exam/question_banks/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'ExamQuestionBankUpdateInput' } } }
   },
   updateQuickpaySetting: {
     method: 'PATCH',
@@ -3510,42 +3617,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       raw_label: { type: ['string', 'null'] }
     }
   },
-  DepartmentInput: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['type', 'label'],
-    properties: {
-      type: { const: 'Department' },
-      label: { type: ['string', 'null'] },
-      cid: { type: 'string' },
-      notes: { type: ['string', 'null'] },
-      customized_validation_message: { type: ['string', 'null'], maxLength: 50 },
-      private: { type: 'boolean' },
-      required: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 },
-      other_choice_required: { type: 'boolean' },
-      choices: { type: 'array', minItems: 1, items: { $ref: 'ChoiceInput' }, maxItems: 1000 },
-      calculable: { type: 'boolean' },
-      choices_layout: { type: ['string', 'null'] },
-      random_choices: { type: 'boolean' },
-      hide_choice_when_quota_empty: { type: 'boolean' },
-      quota_blank_warning: { type: ['string', 'null'] },
-      quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
-      hide_quota: { type: 'boolean' },
-      quota_recoverable: { type: 'boolean' },
-      grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' },
-      show_part_description: { type: 'boolean' },
-      cache_data: { type: 'boolean' },
-      raw_label: { type: ['string', 'null'] }
-    },
-    allOf: [
-      {
-        if: { properties: { calculable: { const: true } }, required: ['calculable'] },
-        then: { properties: { choices: { items: { required: ['operand_value'] } } } }
-      }
-    ]
-  },
   DimensionInput: {
     type: 'object',
     additionalProperties: false,
@@ -4190,230 +4261,132 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     additionalProperties: false
   },
-  ExamFieldInput: {
+  ExamChoice: {
+    type: 'object',
+    required: ['key', 'text'],
+    properties: {
+      key: { type: 'string', minLength: 1, maxLength: 10 },
+      text: { type: 'string', minLength: 1, maxLength: 2000 }
+    },
+    additionalProperties: false
+  },
+  ExamCorrectAnswer: { type: ['string', 'boolean', 'array', 'null'] },
+  ExamExaminationInput: {
+    type: 'object',
+    required: ['name', 'paper'],
+    properties: {
+      name: { type: 'string', maxLength: 100 },
+      description: { type: ['string', 'null'], maxLength: 10000 },
+      starts_at: { type: ['string', 'null'] },
+      ends_at: { type: ['string', 'null'] },
+      time_limit_minutes: { type: ['integer', 'null'], minimum: 1, maximum: 1440 },
+      max_attempts: { type: ['integer', 'null'], minimum: 1, maximum: 100 },
+      pass_score: { type: ['number', 'null'], minimum: 0 },
+      result_visibility: { $ref: 'ExamResultVisibility' },
+      paper: { $ref: 'ExamPaperInput' }
+    },
+    additionalProperties: false
+  },
+  ExamExaminationUpdateInput: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', maxLength: 100 },
+      description: { type: ['string', 'null'], maxLength: 10000 },
+      starts_at: { type: ['string', 'null'] },
+      ends_at: { type: ['string', 'null'] },
+      time_limit_minutes: { type: ['integer', 'null'], minimum: 1, maximum: 1440 },
+      max_attempts: { type: ['integer', 'null'], minimum: 1, maximum: 100 },
+      pass_score: { type: ['number', 'null'], minimum: 0 },
+      result_visibility: { $ref: 'ExamResultVisibility' },
+      paper: { $ref: 'ExamPaperInput' }
+    },
+    additionalProperties: false
+  },
+  ExamFixedRuleInput: {
+    type: 'object',
+    required: ['type', 'question_ids', 'score'],
+    properties: {
+      type: { type: 'string', enum: ['fixed'] },
+      question_ids: { type: 'array', minItems: 1, maxItems: 500, items: { type: 'string', pattern: '^[0-9a-f]{24}$' } },
+      score: { type: 'number', exclusiveMinimum: 0, maximum: 1000 }
+    },
+    additionalProperties: false
+  },
+  ExamPaperInput: {
+    type: 'object',
+    required: ['rules'],
+    properties: { rules: { type: 'array', minItems: 1, maxItems: 50, items: { $ref: 'ExamRuleInput' } } },
+    additionalProperties: false
+  },
+  ExamQuestionBankInput: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', maxLength: 100 },
+      description: { type: ['string', 'null'], maxLength: 1000 }
+    },
+    additionalProperties: false
+  },
+  ExamQuestionBankUpdateInput: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', maxLength: 100 },
+      description: { type: ['string', 'null'], maxLength: 1000 }
+    },
+    additionalProperties: false
+  },
+  ExamQuestionInput: {
     type: 'object',
     required: ['type', 'label'],
     properties: {
-      type: {
-        type: 'string',
-        enum: [
-          'TextField',
-          'TextArea',
-          'NumberField',
-          'EmailField',
-          'MobileField',
-          'IdCardField',
-          'NameField',
-          'RadioButton',
-          'CheckBox',
-          'DropDown',
-          'DateTimeField',
-          'RatingField',
-          'TableField',
-          'TelephoneField',
-          'AddressField',
-          'AttachmentField',
-          'GeoField',
-          'LinkField',
-          'NpsField',
-          'TimeField',
-          'SortField',
-          'ESignatureField',
-          'AudioField',
-          'CascadeDropDown',
-          'LikertField',
-          'MatrixField',
-          'MatrixScaleField',
-          'GoodsField',
-          'FormulaField',
-          'ReservationField',
-          'FormAssociation',
-          'ImageRadioButton',
-          'ImageCheckBox',
-          'SectionBreak',
-          'PageBreak',
-          'WidgetButton',
-          'WidgetContact',
-          'WidgetMap',
-          'WidgetMarquee',
-          'SingleSelect',
-          'MultiSelect',
-          'ImageSingleSelect',
-          'ImageMultiSelect',
-          'TrueOrFalse',
-          'DropDownSelect',
-          'FillInBlank',
-          'ShortAnswer',
-          'FillInNumber',
-          'Department',
-          'Grade'
-        ]
-      },
-      label: { type: ['string', 'null'] }
-    },
-    discriminator: {
-      propertyName: 'type',
-      mapping: {
-        TextField: 'TextFieldInput',
-        TextArea: 'TextAreaInput',
-        NumberField: 'NumberFieldInput',
-        EmailField: 'EmailFieldInput',
-        MobileField: 'MobileFieldInput',
-        IdCardField: 'IdCardFieldInput',
-        NameField: 'NameFieldInput',
-        RadioButton: 'RadioButtonInput',
-        CheckBox: 'CheckBoxInput',
-        DropDown: 'DropDownInput',
-        DateTimeField: 'DateTimeFieldInput',
-        RatingField: 'RatingFieldInput',
-        TableField: 'TableFieldInput',
-        TelephoneField: 'TelephoneFieldInput',
-        AddressField: 'AddressFieldInput',
-        AttachmentField: 'AttachmentFieldInput',
-        GeoField: 'GeoFieldInput',
-        LinkField: 'LinkFieldInput',
-        NpsField: 'NpsFieldInput',
-        TimeField: 'TimeFieldInput',
-        SortField: 'SortFieldInput',
-        ESignatureField: 'ESignatureFieldInput',
-        AudioField: 'AudioFieldInput',
-        CascadeDropDown: 'CascadeDropDownInput',
-        LikertField: 'LikertFieldInput',
-        MatrixField: 'MatrixFieldInput',
-        MatrixScaleField: 'MatrixScaleFieldInput',
-        GoodsField: 'GoodsFieldInput',
-        FormulaField: 'FormulaFieldInput',
-        ReservationField: 'ReservationFieldInput',
-        FormAssociation: 'FormAssociationInput',
-        ImageRadioButton: 'ImageRadioButtonInput',
-        ImageCheckBox: 'ImageCheckBoxInput',
-        SectionBreak: 'SectionBreakInput',
-        PageBreak: 'PageBreakInput',
-        WidgetButton: 'WidgetButtonInput',
-        WidgetContact: 'WidgetContactInput',
-        WidgetMap: 'WidgetMapInput',
-        WidgetMarquee: 'WidgetMarqueeInput',
-        SingleSelect: 'SingleSelectInput',
-        MultiSelect: 'MultiSelectInput',
-        ImageSingleSelect: 'ImageSingleSelectInput',
-        ImageMultiSelect: 'ImageMultiSelectInput',
-        TrueOrFalse: 'TrueOrFalseInput',
-        DropDownSelect: 'DropDownSelectInput',
-        FillInBlank: 'FillInBlankInput',
-        ShortAnswer: 'ShortAnswerInput',
-        FillInNumber: 'FillInNumberInput',
-        Department: 'DepartmentInput',
-        Grade: 'GradeInput'
-      }
-    },
-    oneOf: [
-      { $ref: 'TextFieldInput' },
-      { $ref: 'TextAreaInput' },
-      { $ref: 'NumberFieldInput' },
-      { $ref: 'EmailFieldInput' },
-      { $ref: 'MobileFieldInput' },
-      { $ref: 'IdCardFieldInput' },
-      { $ref: 'NameFieldInput' },
-      { $ref: 'RadioButtonInput' },
-      { $ref: 'CheckBoxInput' },
-      { $ref: 'DropDownInput' },
-      { $ref: 'DateTimeFieldInput' },
-      { $ref: 'RatingFieldInput' },
-      { $ref: 'TableFieldInput' },
-      { $ref: 'TelephoneFieldInput' },
-      { $ref: 'AddressFieldInput' },
-      { $ref: 'AttachmentFieldInput' },
-      { $ref: 'GeoFieldInput' },
-      { $ref: 'LinkFieldInput' },
-      { $ref: 'NpsFieldInput' },
-      { $ref: 'TimeFieldInput' },
-      { $ref: 'SortFieldInput' },
-      { $ref: 'ESignatureFieldInput' },
-      { $ref: 'AudioFieldInput' },
-      { $ref: 'CascadeDropDownInput' },
-      { $ref: 'LikertFieldInput' },
-      { $ref: 'MatrixFieldInput' },
-      { $ref: 'MatrixScaleFieldInput' },
-      { $ref: 'GoodsFieldInput' },
-      { $ref: 'FormulaFieldInput' },
-      { $ref: 'ReservationFieldInput' },
-      { $ref: 'FormAssociationInput' },
-      { $ref: 'ImageRadioButtonInput' },
-      { $ref: 'ImageCheckBoxInput' },
-      { $ref: 'SectionBreakInput' },
-      { $ref: 'PageBreakInput' },
-      { $ref: 'WidgetButtonInput' },
-      { $ref: 'WidgetContactInput' },
-      { $ref: 'WidgetMapInput' },
-      { $ref: 'WidgetMarqueeInput' },
-      { $ref: 'SingleSelectInput' },
-      { $ref: 'MultiSelectInput' },
-      { $ref: 'ImageSingleSelectInput' },
-      { $ref: 'ImageMultiSelectInput' },
-      { $ref: 'TrueOrFalseInput' },
-      { $ref: 'DropDownSelectInput' },
-      { $ref: 'FillInBlankInput' },
-      { $ref: 'ShortAnswerInput' },
-      { $ref: 'FillInNumberInput' },
-      { $ref: 'DepartmentInput' },
-      { $ref: 'GradeInput' }
-    ]
-  },
-  ExamSettingInput: {
-    type: 'object',
-    properties: {
-      notice_after_filling_mode: { type: 'string', enum: ['appreciation', 'grade', 'explaination', 'none', 'answer'] },
-      show_timeout: { type: 'boolean' },
-      limited_time: { type: 'integer', minimum: 1, maximum: 9999 },
-      need_attention: { type: 'string' },
-      show_dispatcher_structure: { type: 'boolean' },
-      show_question_settings_structure: { type: 'boolean' },
-      start_to_answer_button_text: { type: 'string', maxLength: 10 },
-      success_message_rich_text: { type: 'string' },
-      interval_comments: { type: 'array', items: { $ref: 'FormIntervalCommentInput' } },
-      random_questions: {
-        type: 'object',
-        properties: {
-          enabled: { type: 'boolean' },
-          mode: { type: 'string', enum: ['by_type', 'from_all'] },
-          count: { type: 'integer', minimum: 1 },
-          question_types: {
-            type: 'array',
-            minItems: 1,
-            items: {
-              type: 'object',
-              required: ['question_type', 'count'],
-              properties: {
-                question_type: {
-                  type: 'string',
-                  enum: [
-                    'single_select_only_fields',
-                    'multi_select_fields',
-                    'true_or_false_fields',
-                    'simple_text_fields',
-                    'multi_text_fields'
-                  ]
-                },
-                count: { type: 'integer', minimum: 0 }
-              },
-              additionalProperties: false
-            }
-          },
-          shuffle: { type: 'boolean' }
-        },
-        additionalProperties: false,
-        allOf: [
-          { if: { properties: { enabled: { const: true } }, required: ['enabled'] }, then: { required: ['mode'] } },
-          {
-            if: { properties: { mode: { const: 'by_type' } }, required: ['mode'] },
-            then: { required: ['question_types'] }
-          },
-          { if: { properties: { mode: { const: 'from_all' } }, required: ['mode'] }, then: { required: ['count'] } }
-        ]
-      },
-      anti_cheating: { $ref: 'AntiCheatingSettingInput' }
+      type: { $ref: 'ExamQuestionType' },
+      label: { type: 'string', maxLength: 10000 },
+      choices: { type: 'array', minItems: 2, maxItems: 50, items: { $ref: 'ExamChoice' } },
+      correct_answer: { $ref: 'ExamCorrectAnswer' },
+      explanation: { type: ['string', 'null'], maxLength: 10000 },
+      level: { type: ['string', 'null'], enum: ['easy', 'normal', 'hard', null] },
+      tags: { type: 'array', maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 50 } }
     },
     additionalProperties: false
+  },
+  ExamQuestionLevel: { type: 'string', enum: ['easy', 'normal', 'hard'] },
+  ExamQuestionType: {
+    type: 'string',
+    enum: ['single_choice', 'multiple_choice', 'true_or_false', 'fill_in_blank', 'short_answer']
+  },
+  ExamQuestionUpdateInput: {
+    type: 'object',
+    properties: {
+      label: { type: 'string', maxLength: 10000 },
+      choices: { type: 'array', minItems: 2, maxItems: 50, items: { $ref: 'ExamChoice' } },
+      correct_answer: { $ref: 'ExamCorrectAnswer' },
+      explanation: { type: ['string', 'null'], maxLength: 10000 },
+      level: { type: ['string', 'null'], enum: ['easy', 'normal', 'hard', null] },
+      tags: { type: 'array', maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 50 } }
+    },
+    additionalProperties: false
+  },
+  ExamRandomRuleInput: {
+    type: 'object',
+    required: ['type', 'question_bank', 'count', 'score'],
+    properties: {
+      type: { type: 'string', enum: ['random'] },
+      question_bank: { type: 'string' },
+      question_type: { $ref: 'ExamQuestionType' },
+      level: { $ref: 'ExamQuestionLevel' },
+      tag: { type: 'string' },
+      count: { type: 'integer', minimum: 1 },
+      score: { type: 'number', exclusiveMinimum: 0, maximum: 1000 }
+    },
+    additionalProperties: false
+  },
+  ExamResultVisibility: { type: 'string', enum: ['none', 'score', 'answers'] },
+  ExamRuleInput: {
+    type: 'object',
+    required: ['type', 'score'],
+    properties: { type: { type: 'string', enum: ['random', 'fixed'] } },
+    discriminator: { propertyName: 'type', mapping: { random: 'ExamRandomRuleInput', fixed: 'ExamFixedRuleInput' } },
+    oneOf: [{ $ref: 'ExamRandomRuleInput' }, { $ref: 'ExamFixedRuleInput' }]
   },
   ExpressDataEnhancementCreateInput: {
     type: 'object',
@@ -5096,113 +5069,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     required: ['entry'],
     properties: { entry: { type: 'object' }, password: { type: 'string' } }
   },
-  FillInBlankInput: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['type', 'label', 'answers'],
-    properties: {
-      type: { const: 'FillInBlank' },
-      label: { type: ['string', 'null'] },
-      cid: { type: 'string' },
-      notes: { type: ['string', 'null'] },
-      customized_validation_message: { type: ['string', 'null'], maxLength: 50 },
-      private: { type: 'boolean' },
-      required: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 },
-      unique: { type: 'boolean' },
-      predefined_value: { type: ['string', 'null'] },
-      placeholder: { type: ['string', 'null'] },
-      minimum_length: { type: ['integer', 'null'], minimum: 0, maximum: 300 },
-      maximum_length: { type: ['integer', 'null'], minimum: 0, maximum: 300 },
-      scannable: { type: 'boolean' },
-      access_control_list_limit: { type: 'boolean' },
-      access_control_type: { type: ['string', 'null'], enum: ['white', 'black', null] },
-      acl_values: { type: 'array', maxItems: 5000, items: { type: 'string' } },
-      format_validation_type: {
-        type: ['string', 'null'],
-        enum: [
-          'chinese_only',
-          'custom_regex_format',
-          'english_only',
-          'id_card_format',
-          'plate_number_format',
-          'qq_number_format',
-          null
-        ]
-      },
-      custom_validation_regex: { type: ['string', 'null'], maxLength: 1215 },
-      grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' },
-      limit_hint: { type: ['string', 'null'], maxLength: 50 },
-      show_part_description: { type: 'boolean' },
-      cache_data: { type: 'boolean' },
-      answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' }, maxItems: 1 },
-      answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' },
-      raw_label: { type: ['string', 'null'] }
-    },
-    allOf: [
-      {
-        if: {
-          anyOf: [
-            { not: { required: ['answer_setting_mode'] } },
-            { properties: { answer_setting_mode: { const: 'absolute' } } }
-          ]
-        },
-        then: { properties: { answers: { maxItems: 1 } } }
-      }
-    ]
-  },
-  FillInNumberInput: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['type', 'label', 'answers'],
-    properties: {
-      type: { const: 'FillInNumber' },
-      label: { type: ['string', 'null'] },
-      cid: { type: 'string' },
-      notes: { type: ['string', 'null'] },
-      customized_validation_message: { type: ['string', 'null'], maxLength: 50 },
-      private: { type: 'boolean' },
-      required: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 },
-      unique: { type: 'boolean' },
-      predefined_value: { type: ['number', 'string', 'null'] },
-      placeholder: { type: ['string', 'null'] },
-      range_min: { type: ['number', 'null'] },
-      range_max: { type: ['number', 'null'] },
-      precision: { type: ['integer', 'null'], minimum: 0, maximum: 14 },
-      display_as_percentage: { type: 'boolean' },
-      thousands_separator: { type: 'boolean' },
-      icon_type: { type: ['string', 'null'], enum: ['none', 'number-2', 'dollar1', 'cny1', null] },
-      grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' },
-      limit_hint: { type: ['string', 'null'], maxLength: 50 },
-      show_part_description: { type: 'boolean' },
-      cache_data: { type: 'boolean' },
-      answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
-      answer_setting_mode: { type: 'string', enum: ['absolute'] },
-      answer_explanation: { type: 'string' },
-      raw_label: { type: ['string', 'null'] }
-    },
-    allOf: [
-      {
-        not: {
-          properties: { display_as_percentage: { const: true }, thousands_separator: { const: true } },
-          required: ['display_as_percentage', 'thousands_separator']
-        }
-      },
-      {
-        if: {
-          anyOf: [
-            { not: { required: ['answer_setting_mode'] } },
-            { properties: { answer_setting_mode: { const: 'absolute' } } }
-          ]
-        },
-        then: { properties: { answers: { maxItems: 1 } } }
-      }
-    ]
-  },
   FixedCharactersGenCodeRuleInput: {
     type: 'object',
     additionalProperties: false,
@@ -5300,19 +5166,15 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         }
       },
       {
-        if: { properties: { scene: { const: 'exam' } }, required: ['scene'] },
-        then: { properties: { fields: { items: { $ref: 'ExamFieldInput' } } } }
-      },
-      {
         if: { properties: { scene: { const: 'evaluation' } }, required: ['scene'] },
         then: { properties: { fields: { items: { $ref: 'EvaluationFieldInput' } } } }
       },
       {
-        if: { properties: { scene: { enum: ['exam', 'evaluation'] } }, required: ['scene'] },
+        if: { properties: { scene: { enum: ['evaluation'] } }, required: ['scene'] },
         else: { properties: { fields: { items: { $ref: 'FieldInput' } } } }
       },
       {
-        if: { properties: { scene: { enum: ['exam', 'quickpay'] } }, required: ['scene'] },
+        if: { properties: { scene: { enum: ['quickpay'] } }, required: ['scene'] },
         then: { properties: { fields: { items: { properties: { type: { not: { const: 'MultipleBlanksField' } } } } } } }
       }
     ]
@@ -5334,7 +5196,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           'survey',
           'registry',
           'vote',
-          'exam',
           'reservation',
           'customer_acquisition',
           'evaluation',
@@ -5412,15 +5273,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     properties: { folder_token: { type: ['string', 'null'] }, original_folder_token: { type: 'string' } },
     additionalProperties: false
   },
-  FormIntervalCommentInput: {
-    type: 'object',
-    properties: {
-      start_point: { type: 'number' },
-      end_point: { type: 'number' },
-      comment: { type: 'string' },
-      retry: { type: 'boolean' }
-    }
-  },
   FormLayoutUpdate: { type: 'string', enum: ['classic', 'card'] },
   FormManuallyCloseRuleInput: {
     type: 'object',
@@ -5442,7 +5294,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       success_message_rich_text: { type: 'string' },
       success_message_style: { type: 'string', enum: ['text', 'rich_text', 'distribution_poster', 'certificate'] },
       enable_qrcode: { type: 'boolean' },
-      entry_submit_mode: { type: 'string', enum: ['show_message', 'redirect', 'reports', 'exam_score'] },
+      entry_submit_mode: { type: 'string', enum: ['show_message', 'redirect', 'reports'] },
       success_redirect_url: { type: 'string' },
       success_redirect_fields: { type: 'array', items: { type: 'string' } },
       show_entry_on_success: { type: 'boolean' },
@@ -5509,7 +5361,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       success_description: { type: 'string' },
       success_message_rich_text: { type: 'string' },
       success_message_style: { type: 'string', enum: ['text', 'rich_text'] },
-      entry_submit_mode: { type: 'string', enum: ['show_message', 'redirect', 'reports', 'exam_score'] },
+      entry_submit_mode: { type: 'string', enum: ['show_message', 'redirect', 'reports'] },
       success_redirect_url: { type: 'string' },
       success_redirect_fields: { type: 'array', items: { type: 'string' } },
       open_entry_action: { type: 'string', enum: ['hide', 'view', 'edit'] },
@@ -5622,12 +5474,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       fields: {
         type: 'object',
         properties: {
-          add: {
-            type: 'array',
-            items: {
-              anyOf: [{ $ref: 'ExamFieldInput' }, { $ref: 'EvaluationFieldInput' }, { $ref: 'TableColumnInput' }]
-            }
-          },
+          add: { type: 'array', items: { anyOf: [{ $ref: 'EvaluationFieldInput' }, { $ref: 'TableColumnInput' }] } },
           remove: { type: 'array', items: { type: 'string' } },
           update: { type: 'array', items: { $ref: 'FieldUpdateInput' } },
           update_choices: { type: 'array', items: { $ref: 'ChoiceUpdateInput' } }
@@ -6063,42 +5910,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         }
       ]
     }
-  },
-  GradeInput: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['type', 'label'],
-    properties: {
-      type: { const: 'Grade' },
-      label: { type: ['string', 'null'] },
-      cid: { type: 'string' },
-      notes: { type: ['string', 'null'] },
-      customized_validation_message: { type: ['string', 'null'], maxLength: 50 },
-      private: { type: 'boolean' },
-      required: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 },
-      other_choice_required: { type: 'boolean' },
-      choices: { type: 'array', minItems: 1, items: { $ref: 'ChoiceInput' }, maxItems: 1000 },
-      calculable: { type: 'boolean' },
-      choices_layout: { type: ['string', 'null'] },
-      random_choices: { type: 'boolean' },
-      hide_choice_when_quota_empty: { type: 'boolean' },
-      quota_blank_warning: { type: ['string', 'null'] },
-      quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
-      hide_quota: { type: 'boolean' },
-      quota_recoverable: { type: 'boolean' },
-      grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' },
-      show_part_description: { type: 'boolean' },
-      cache_data: { type: 'boolean' },
-      raw_label: { type: ['string', 'null'] }
-    },
-    allOf: [
-      {
-        if: { properties: { calculable: { const: true } }, required: ['calculable'] },
-        then: { properties: { choices: { items: { required: ['operand_value'] } } } }
-      }
-    ]
   },
   IdCardFieldInput: {
     type: 'object',
@@ -8077,46 +7888,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       }
     ]
   },
-  ShortAnswerInput: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['type', 'label', 'answers'],
-    properties: {
-      type: { const: 'ShortAnswer' },
-      label: { type: ['string', 'null'] },
-      cid: { type: 'string' },
-      notes: { type: ['string', 'null'] },
-      customized_validation_message: { type: ['string', 'null'], maxLength: 50 },
-      private: { type: 'boolean' },
-      required: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 },
-      unique: { type: 'boolean' },
-      predefined_value: { type: ['string', 'null'] },
-      placeholder: { type: ['string', 'null'] },
-      minimum_length: { type: ['integer', 'null'], minimum: 0, maximum: 10000 },
-      maximum_length: { type: ['integer', 'null'], minimum: 0, maximum: 10000 },
-      grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' },
-      limit_hint: { type: ['string', 'null'], maxLength: 50 },
-      show_part_description: { type: 'boolean' },
-      cache_data: { type: 'boolean' },
-      answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' }, maxItems: 1 },
-      answer_setting_mode: { type: 'string', enum: ['absolute', 'relative'] },
-      answer_explanation: { type: 'string' },
-      raw_label: { type: ['string', 'null'] }
-    },
-    allOf: [
-      {
-        if: {
-          anyOf: [
-            { not: { required: ['answer_setting_mode'] } },
-            { properties: { answer_setting_mode: { const: 'absolute' } } }
-          ]
-        },
-        then: { properties: { answers: { maxItems: 1 } } }
-      }
-    ]
-  },
   SingleEntryShareInput: {
     type: 'object',
     properties: {
@@ -8322,7 +8093,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
           'survey',
           'registry',
           'vote',
-          'exam',
           'reservation',
           'customer_acquisition',
           'evaluation',
@@ -8657,54 +8427,6 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       minute: { type: 'integer', minimum: 0, maximum: 59 }
     },
     additionalProperties: false
-  },
-  TrueOrFalseInput: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['type', 'label', 'choices', 'answers'],
-    properties: {
-      type: { const: 'TrueOrFalse' },
-      label: { type: ['string', 'null'] },
-      cid: { type: 'string' },
-      notes: { type: ['string', 'null'] },
-      customized_validation_message: { type: ['string', 'null'], maxLength: 50 },
-      private: { type: 'boolean' },
-      required: { type: 'boolean' },
-      position: { type: 'integer', minimum: 0 },
-      other_choice_required: { type: 'boolean' },
-      choices: { type: 'array', minItems: 1, items: { $ref: 'ChoiceInput' }, maxItems: 1000 },
-      calculable: { type: 'boolean' },
-      choices_layout: { type: ['string', 'null'] },
-      random_choices: { type: 'boolean' },
-      hide_choice_when_quota_empty: { type: 'boolean' },
-      quota_blank_warning: { type: ['string', 'null'] },
-      quota_cycle_rule: { type: ['string', 'null'], enum: ['fixed', 'per_day', 'per_week', null] },
-      hide_quota: { type: 'boolean' },
-      quota_recoverable: { type: 'boolean' },
-      grids_to_occupy: { type: ['integer', 'null'], minimum: 1, maximum: 3 },
-      start_new_row: { type: 'boolean' },
-      show_part_description: { type: 'boolean' },
-      cache_data: { type: 'boolean' },
-      answers: { type: 'array', minItems: 1, items: { $ref: 'AnswerInput' } },
-      answer_setting_mode: { type: 'string', enum: ['absolute'] },
-      answer_explanation: { type: 'string' },
-      raw_label: { type: ['string', 'null'] }
-    },
-    allOf: [
-      {
-        if: { properties: { calculable: { const: true } }, required: ['calculable'] },
-        then: { properties: { choices: { items: { required: ['operand_value'] } } } }
-      },
-      {
-        if: {
-          anyOf: [
-            { not: { required: ['answer_setting_mode'] } },
-            { properties: { answer_setting_mode: { const: 'absolute' } } }
-          ]
-        },
-        then: { properties: { answers: { maxItems: 1 } } }
-      }
-    ]
   },
   UserFormSettingInput: {
     type: 'object',

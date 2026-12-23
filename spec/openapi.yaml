@@ -98,6 +98,8 @@ tags:
   description: Public queries.
 - name: Folders
   description: Folders.
+- name: Exam
+  description: 'Exams: question banks, their questions, and examinations that draw from them.'
 - name: Artifacts
   description: Artifacts Jiri delivered in its conversations, and their versions. Each can be downloaded; only an HTML artifact also has a share link, and who can open it is set here.
 - name: Templates
@@ -260,13 +262,6 @@ paths:
         in: query
         required: false
         description: When `true`, includes `extended_attributes` (source-tracking links, the same as the `data` of `GET /forms/{form_token}/extended_attributes`).
-        schema:
-          type: boolean
-          default: false
-      - name: include_exam_setting
-        in: query
-        required: false
-        description: When `true`, an exam form includes `exam_setting` (exam settings, the same as `GET /forms/{form_token}/exam_setting`); an OAuth token needs the `form_setting` scope for it.
         schema:
           type: boolean
           default: false
@@ -2597,78 +2592,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  "/forms/{form_token}/exam_setting":
-    get:
-      tags:
-      - Form Settings
-      summary: Show a form's exam settings
-      description: |
-        Returns an exam form's settings for what is shown after the exam is submitted, the time limit, the pre-exam notice, score range comments and random questions.
-        Only for forms in the exam scene (scene = exam); otherwise returns 400. Returns an empty object `{}` when the form has no exam settings record yet.
-        OAuth scope: form_setting
-      operationId: getExamSetting
-      parameters:
-      - $ref: '#/components/parameters/FormToken'
-      responses:
-        '200':
-          description: Exam settings (may be an empty object)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExamSetting'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '402':
-          $ref: '#/components/responses/PaymentRequired'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-    patch:
-      tags:
-      - Form Settings
-      summary: Update a form's exam settings
-      description: |
-        Partially updates an exam form's settings.
-        OAuth scope: form_setting
-      operationId: updateExamSetting
-      parameters:
-      - $ref: '#/components/parameters/FormToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExamSettingInput'
-      responses:
-        '200':
-          description: The saved exam settings
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExamSetting'
-        '400':
-          description: 'Invalid parameters, including: the form is not an exam, range comments overlap or end before they start, `show_timeout` is turned on while questions are required, random questions are turned on while rules have questions in their conditions, a random question count is more than the questions there are, a question type is listed twice, or the `by_type` counts add up to 0'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '402':
-          $ref: '#/components/responses/PaymentRequired'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '415':
-          description: The body is not `application/json`
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
   "/forms/{form_token}/evaluation_setting":
     get:
       tags:
@@ -5756,7 +5679,7 @@ paths:
       description: |
         Uploads an image for a form; it takes effect once a form, theme or public query references it.
         - `description` returns a `url` for an `<img src>` in the form `description` or a field's `notes`, at most 30 per form; every other type returns an `attachment_id` for the property that names that `image_type`.
-        - An `attachment_id` is taken only where its `image_type` goes, and only while the image is unused or already that form's; an image nothing uses within 7 days is deleted.
+        - An `attachment_id` is taken only where its `image_type` goes, and only while the image is unused or already that form's, or is a field image that form dropped; an image nothing uses within 7 days is deleted.
 
         OAuth scope: forms when `image_type` is field_choice, goods_item, contact_widget, reservation_item, opensearch_header or description; form_setting otherwise
       requestBody:
@@ -7508,7 +7431,7 @@ paths:
       tags:
       - OpenSearch
       summary: Create a public query
-      description: 'Creates a public query on the form given by form_token, with the current caller as its creator. The caller must be able to manage the form: no access returns 404, read but not manage returns 403; a plan without the public query feature returns 402. Fields referenced in search_field_rules must be searchable fields of the form, and those in display_field_rules must be displayable fields; otherwise returns 400 listing the available api_code values. search_field_rules / display_field_rules, when passed, cannot be empty arrays; scope_conditions requires a plan that supports limiting the range of searchable entries, and an editable display field a plan with `修改查询数据`. A preview image is generated asynchronously after saving. OAuth scope: forms'
+      description: 'Creates a public query on the form given by form_token, with the current caller as its creator. The caller must be able to manage the form: no access returns 404, read but not manage returns 403; a plan without the public query feature returns 402. Fields referenced in search_field_rules must be searchable fields of the form, and those in display_field_rules must be displayable fields; otherwise returns 400 listing the available api_code values. search_field_rules / display_field_rules cannot be empty arrays; scope_conditions requires a plan that supports limiting the range of searchable entries, and an editable display field a plan with `修改查询数据`. A preview image is generated asynchronously after saving. OAuth scope: forms'
       operationId: createOpensearchQuery
       requestBody:
         required: true
@@ -7521,6 +7444,7 @@ paths:
                 required:
                 - form_token
                 - name
+                - search_field_rules
                 - display_field_rules
                 properties:
                   form_token:
@@ -8237,6 +8161,636 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           description: The room does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/question_banks":
+    get:
+      tags:
+      - Exam
+      summary: List question banks
+      operationId: listQuestionBanks
+      description: |
+        The current user's question banks, the most recently changed first.
+        OAuth scope: forms
+      parameters:
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/OffsetNext'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/EntriesSkip'
+      responses:
+        '200':
+          description: Question bank list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamQuestionBankListResponse'
+        '400':
+          description: The paging parameters are invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Exam
+      summary: Create a question bank
+      operationId: createQuestionBank
+      description: |
+        Creates an empty question bank; add questions at `/exam/question_banks/{token}/questions`, then create an examination that draws from it at `/exam/examinations`.
+        OAuth scope: forms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamQuestionBankInput'
+      responses:
+        '201':
+          description: The question bank
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamQuestionBank'
+        '400':
+          description: The body is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: The question bank was not saved; `errors` says what to change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/question_banks/{token}":
+    parameters:
+    - name: token
+      in: path
+      required: true
+      description: The question bank's `token`
+      schema:
+        type: string
+    get:
+      tags:
+      - Exam
+      summary: Show a question bank
+      operationId: getQuestionBank
+      description: |
+        Returns the question bank with how many questions of each type it holds.
+        OAuth scope: forms
+      responses:
+        '200':
+          description: The question bank
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamQuestionBank'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The question bank does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Exam
+      summary: Change a question bank
+      operationId: updateQuestionBank
+      description: |
+        Renames the question bank or changes its description.
+        OAuth scope: forms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamQuestionBankUpdateInput'
+      responses:
+        '200':
+          description: The question bank after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamQuestionBank'
+        '400':
+          description: The body is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The question bank does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: The question bank was not saved; `errors` says what to change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - Exam
+      summary: Delete a question bank
+      operationId: deleteQuestionBank
+      description: |
+        Deletes the question bank and its questions.
+        OAuth scope: forms
+      responses:
+        '200':
+          description: The deleted question bank's token
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - token
+                properties:
+                  token:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The question bank does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: An examination still draws from the question bank; `errors` names it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/question_banks/{question_bank_token}/questions":
+    parameters:
+    - name: question_bank_token
+      in: path
+      required: true
+      description: The question bank's `token`
+      schema:
+        type: string
+    get:
+      tags:
+      - Exam
+      summary: List a bank's questions
+      operationId: listQuestions
+      description: |
+        Lists the questions with their answers, in the order they were added.
+        OAuth scope: forms
+      parameters:
+      - name: type
+        in: query
+        required: false
+        description: Only questions of this type
+        schema:
+          $ref: '#/components/schemas/ExamQuestionType'
+      - name: level
+        in: query
+        required: false
+        description: Only questions of this difficulty
+        schema:
+          $ref: '#/components/schemas/ExamQuestionLevel'
+      - name: tag
+        in: query
+        required: false
+        description: Only questions with this tag
+        schema:
+          type: string
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/OffsetNext'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/EntriesSkip'
+      responses:
+        '200':
+          description: Question list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamQuestionListResponse'
+        '400':
+          description: A filter or the paging parameters are invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The question bank does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Exam
+      summary: Add questions to a bank
+      operationId: createQuestions
+      description: |
+        Adds up to 500 questions in one request; send a larger bank in several requests, one after another. A bank holds up to 10000.
+        OAuth scope: forms
+        - All or nothing: when one question is invalid none is saved, and `errors` names each by its position, counting from 1.
+        - Sending the same questions again adds them again. After a timeout, read `questions_count` before retrying.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              title: ExamQuestionsInput
+              required:
+              - questions
+              properties:
+                questions:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/ExamQuestionInput'
+              additionalProperties: false
+            example:
+              questions:
+              - type: single_choice
+                label: How often should a fire extinguisher be checked?
+                choices:
+                - key: A
+                  text: Every month
+                - key: B
+                  text: Every year
+                correct_answer: A
+                level: easy
+                tags:
+                - fire
+              - type: true_or_false
+                label: Water puts out an electrical fire.
+                correct_answer: false
+              - type: fill_in_blank
+                label: The fire number is ____.
+                correct_answer:
+                - - '119'
+                  - one one nine
+      responses:
+        '201':
+          description: How many were added, and the question bank after it
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - created_count
+                - question_bank
+                properties:
+                  created_count:
+                    type: integer
+                  question_bank:
+                    $ref: '#/components/schemas/ExamQuestionBank'
+        '400':
+          description: The body is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The question bank does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: No question was saved; `errors` names each invalid question by its position from 1 and what to change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/questions/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: The question's `id`
+      schema:
+        type: string
+    patch:
+      tags:
+      - Exam
+      summary: Change a question
+      operationId: updateQuestion
+      description: |
+        Changes the keys sent. To change a question's type, delete it and add a new one.
+        OAuth scope: forms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamQuestionUpdateInput'
+      responses:
+        '200':
+          description: The question after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamQuestion'
+        '400':
+          description: The body is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The question does not exist or is not in one of the current user's banks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: The question was not saved; `errors` says what to change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - Exam
+      summary: Delete a question
+      operationId: deleteQuestion
+      description: |
+        Deletes the question. An examination that needs it then has too few to draw: check `available_count` on its rules, and where several rules draw from the same questions, that they have enough together.
+        OAuth scope: forms
+      responses:
+        '200':
+          description: The deleted question's id
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The question does not exist or is not in one of the current user's banks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/examinations":
+    get:
+      tags:
+      - Exam
+      summary: List examinations
+      operationId: listExaminations
+      description: |
+        The current user's examinations without their rules, the most recently changed first.
+        OAuth scope: forms
+      parameters:
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/OffsetNext'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/EntriesSkip'
+      responses:
+        '200':
+          description: Examination list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamExaminationListResponse'
+        '400':
+          description: The paging parameters are invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Exam
+      summary: Create an examination
+      operationId: createExamination
+      description: |
+        Creates an examination and its paper in one request. Each examinee's questions are drawn from the question banks by the paper's rules when they start.
+        OAuth scope: forms
+        - A paper never repeats a question, so rules that overlap need enough questions between them; too few is refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamExaminationInput'
+            example:
+              name: Safety officer exam
+              time_limit_minutes: 30
+              max_attempts: 1
+              pass_score: 60
+              result_visibility: score
+              paper:
+                rules:
+                - type: random
+                  question_bank: aB3dE5
+                  question_type: single_choice
+                  count: 20
+                  score: 2
+                - type: random
+                  question_bank: aB3dE5
+                  question_type: multiple_choice
+                  tag: fire
+                  count: 30
+                  score: 2
+      responses:
+        '201':
+          description: The examination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamExamination'
+        '400':
+          description: The body is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: The examination was not saved, for example a rule draws more questions than there are; `errors` names each rule by its position from 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/examinations/{token}":
+    parameters:
+    - name: token
+      in: path
+      required: true
+      description: The examination's `token`
+      schema:
+        type: string
+    get:
+      tags:
+      - Exam
+      summary: Show an examination
+      operationId: getExamination
+      description: |
+        Returns the examination with its rules, the total score and how many questions each rule can draw from.
+        OAuth scope: forms
+      responses:
+        '200':
+          description: The examination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamExamination'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The examination does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Exam
+      summary: Change an examination
+      operationId: updateExamination
+      description: |
+        Changes the keys sent; null clears a time, limit or pass score. `paper` replaces all the rules, so send every rule to keep.
+        OAuth scope: forms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamExaminationUpdateInput'
+      responses:
+        '200':
+          description: The examination after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamExamination'
+        '400':
+          description: The body is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The examination does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: The examination was not saved; `errors` says what to change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - Exam
+      summary: Delete an examination
+      operationId: deleteExamination
+      description: |
+        Deletes the examination; its question banks stay.
+        OAuth scope: forms
+      responses:
+        '200':
+          description: The deleted examination's token
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - token
+                properties:
+                  token:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The examination does not exist or is not the current user's
           content:
             application/json:
               schema:
@@ -12013,6 +12567,602 @@ components:
           - minute
           - second
           description: When the target is `DateTimeField`, the date precision the edit will use, so the preview matches the actual conversion; ignored otherwise
+    ExamQuestionType:
+      type: string
+      enum:
+      - single_choice
+      - multiple_choice
+      - true_or_false
+      - fill_in_blank
+      - short_answer
+    ExamQuestionLevel:
+      type: string
+      enum:
+      - easy
+      - normal
+      - hard
+    ExamQuestionBankListResponse:
+      type: object
+      required:
+      - total
+      - count
+      - data
+      - next
+      properties:
+        total:
+          type: integer
+        count:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamQuestionBank'
+        next:
+          type:
+          - integer
+          - 'null'
+          description: The next page's row offset; null on the last page
+    ExamQuestionBank:
+      type: object
+      required:
+      - token
+      - name
+      - description
+      - questions_count
+      - questions_count_by_type
+      - created_at
+      - updated_at
+      properties:
+        token:
+          type: string
+          description: What a rule's `question_bank` names the bank by
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        questions_count:
+          type: integer
+        questions_count_by_type:
+          type: object
+          additionalProperties:
+            type: integer
+          description: How many questions of each type there are; a type without any is left out
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExamQuestionBankInput:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+      additionalProperties: false
+    ExamQuestionBankUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+      additionalProperties: false
+    ExamQuestionListResponse:
+      type: object
+      required:
+      - total
+      - count
+      - data
+      - next
+      properties:
+        total:
+          type: integer
+        count:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamQuestion'
+        next:
+          type:
+          - integer
+          - 'null'
+          description: The next page's row offset; null on the last page
+    ExamChoice:
+      type: object
+      required:
+      - key
+      - text
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 10
+          description: What `correct_answer` names the choice by, e.g. `A`
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: The choice without its letter
+      additionalProperties: false
+    ExamCorrectAnswer:
+      type:
+      - string
+      - boolean
+      - array
+      - 'null'
+      description: single_choice takes a choice key, `"A"`; multiple_choice an array of keys, `["A", "C"]`; true_or_false `true` or `false`; fill_in_blank one array per blank listing every accepted answer, `[["119", "one one nine"], ["120"]]`; short_answer a reference answer, which may be left out
+    ExamQuestion:
+      type: object
+      required:
+      - id
+      - type
+      - label
+      - correct_answer
+      - explanation
+      - level
+      - tags
+      properties:
+        id:
+          type: string
+        type:
+          $ref: '#/components/schemas/ExamQuestionType'
+        label:
+          type: string
+        choices:
+          type: array
+          description: On single_choice and multiple_choice only
+          items:
+            $ref: '#/components/schemas/ExamChoice'
+        correct_answer:
+          $ref: '#/components/schemas/ExamCorrectAnswer'
+        explanation:
+          type:
+          - string
+          - 'null'
+        level:
+          type:
+          - string
+          - 'null'
+        tags:
+          type: array
+          items:
+            type: string
+    ExamQuestionInput:
+      type: object
+      required:
+      - type
+      - label
+      properties:
+        type:
+          $ref: '#/components/schemas/ExamQuestionType'
+        label:
+          type: string
+          maxLength: 10000
+          description: The question without its number, type or choices; fill_in_blank marks each blank with underscores, `____`
+        choices:
+          type: array
+          minItems: 2
+          maxItems: 50
+          description: Required on single_choice and multiple_choice, refused on the others
+          items:
+            $ref: '#/components/schemas/ExamChoice'
+        correct_answer:
+          $ref: '#/components/schemas/ExamCorrectAnswer'
+        explanation:
+          type:
+          - string
+          - 'null'
+          maxLength: 10000
+          description: Why the answer is right
+        level:
+          type:
+          - string
+          - 'null'
+          enum:
+          - easy
+          - normal
+          - hard
+          -
+        tags:
+          type: array
+          maxItems: 20
+          description: What a random rule can draw by, such as the chapter or section
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+      additionalProperties: false
+    ExamQuestionUpdateInput:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 10000
+        choices:
+          type: array
+          minItems: 2
+          maxItems: 50
+          description: Replaces the choices of a single_choice or multiple_choice question
+          items:
+            $ref: '#/components/schemas/ExamChoice'
+        correct_answer:
+          $ref: '#/components/schemas/ExamCorrectAnswer'
+        explanation:
+          type:
+          - string
+          - 'null'
+          maxLength: 10000
+        level:
+          type:
+          - string
+          - 'null'
+          enum:
+          - easy
+          - normal
+          - hard
+          -
+        tags:
+          type: array
+          maxItems: 20
+          description: Replaces the tags
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+      additionalProperties: false
+    ExamExaminationListResponse:
+      type: object
+      required:
+      - total
+      - count
+      - data
+      - next
+      properties:
+        total:
+          type: integer
+        count:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamExaminationSummary'
+        next:
+          type:
+          - integer
+          - 'null'
+          description: The next page's row offset; null on the last page
+    ExamExaminationSummary:
+      type: object
+      required:
+      - token
+      - name
+      - description
+      - starts_at
+      - ends_at
+      - time_limit_minutes
+      - max_attempts
+      - pass_score
+      - result_visibility
+      - questions_count
+      - total_score
+      - created_at
+      - updated_at
+      properties:
+        token:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        time_limit_minutes:
+          type:
+          - integer
+          - 'null'
+        max_attempts:
+          type:
+          - integer
+          - 'null'
+        pass_score:
+          type:
+          - number
+          - 'null'
+        result_visibility:
+          $ref: '#/components/schemas/ExamResultVisibility'
+        questions_count:
+          type: integer
+          description: How many questions each examinee gets
+        total_score:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExamExamination:
+      allOf:
+      - $ref: '#/components/schemas/ExamExaminationSummary'
+      - type: object
+        required:
+        - paper
+        properties:
+          paper:
+            type: object
+            required:
+            - rules
+            properties:
+              rules:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExamRule'
+    ExamResultVisibility:
+      type: string
+      enum:
+      - none
+      - score
+      - answers
+      description: 'What an examinee sees after handing in: nothing, the score, or the score with each question''s result, correct answer and explanation'
+    ExamRule:
+      type: object
+      required:
+      - type
+      - count
+      - score
+      - available_count
+      properties:
+        type:
+          type: string
+          enum:
+          - random
+          - fixed
+        question_bank:
+          type: string
+        question_type:
+          type:
+          - string
+          - 'null'
+        level:
+          type:
+          - string
+          - 'null'
+        tag:
+          type:
+          - string
+          - 'null'
+        question_ids:
+          type: array
+          items:
+            type: string
+        count:
+          type: integer
+        score:
+          type: number
+        available_count:
+          type: integer
+          description: How many questions the rule can draw from now; fewer than `count` means examinees cannot start until questions are added or the rule is changed
+    ExamRuleInput:
+      type: object
+      required:
+      - type
+      - score
+      properties:
+        type:
+          type: string
+          enum:
+          - random
+          - fixed
+      discriminator:
+        propertyName: type
+        mapping:
+          random: "#/components/schemas/ExamRandomRuleInput"
+          fixed: "#/components/schemas/ExamFixedRuleInput"
+      oneOf:
+      - $ref: '#/components/schemas/ExamRandomRuleInput'
+      - $ref: '#/components/schemas/ExamFixedRuleInput'
+    ExamRandomRuleInput:
+      type: object
+      title: ExamRandomRuleInput
+      description: Draws `count` questions at random for each examinee; leave out `question_type`, `level` and `tag` to draw from the whole bank
+      required:
+      - type
+      - question_bank
+      - count
+      - score
+      properties:
+        type:
+          type: string
+          enum:
+          - random
+        question_bank:
+          type: string
+          description: The question bank's `token`
+        question_type:
+          $ref: '#/components/schemas/ExamQuestionType'
+        level:
+          $ref: '#/components/schemas/ExamQuestionLevel'
+        tag:
+          type: string
+        count:
+          type: integer
+          minimum: 1
+        score:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000
+          description: The score of each question, up to 2 decimals
+      additionalProperties: false
+    ExamFixedRuleInput:
+      type: object
+      title: ExamFixedRuleInput
+      description: Gives every examinee these questions
+      required:
+      - type
+      - question_ids
+      - score
+      properties:
+        type:
+          type: string
+          enum:
+          - fixed
+        question_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          description: The `id`s of questions in the current user's banks
+          items:
+            type: string
+            pattern: "^[0-9a-f]{24}$"
+        score:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000
+          description: The score of each question, up to 2 decimals
+      additionalProperties: false
+    ExamPaperInput:
+      type: object
+      title: ExamPaperInput
+      required:
+      - rules
+      properties:
+        rules:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: Questions come in the order of the rules; a paper has at most 500
+          items:
+            $ref: '#/components/schemas/ExamRuleInput'
+      additionalProperties: false
+    ExamExaminationInput:
+      type: object
+      required:
+      - name
+      - paper
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 10000
+          description: Shown to examinees before they start
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When examinees can start; without it, at once
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When every paper is handed in, however much of the time limit is left
+        time_limit_minutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 1440
+          description: Minutes from an examinee's start until the paper is handed in; without it, no limit
+        max_attempts:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 100
+          description: How many times each examinee may take it; without it, no limit
+        pass_score:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          description: At most the paper's total score, the sum of `count` × `score`
+        result_visibility:
+          $ref: '#/components/schemas/ExamResultVisibility'
+        paper:
+          $ref: '#/components/schemas/ExamPaperInput'
+      additionalProperties: false
+    ExamExaminationUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 10000
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        time_limit_minutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 1440
+        max_attempts:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 100
+        pass_score:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+        result_visibility:
+          $ref: '#/components/schemas/ExamResultVisibility'
+        paper:
+          $ref: '#/components/schemas/ExamPaperInput'
+      additionalProperties: false
+    ExamError:
+      allOf:
+      - $ref: '#/components/schemas/Error'
+      - type: object
+        properties:
+          errors:
+            type: array
+            items:
+              type: string
     RoomListResponse:
       type: object
       required:
@@ -13002,6 +14152,11 @@ components:
           type:
           - string
           - 'null'
+        image_urls:
+          type: array
+          items:
+            type: string
+          description: URLs of the item's images, as its fill page shows them
         inventory:
           type:
           - integer
@@ -13541,7 +14696,7 @@ components:
         fields:
           type: array
           minItems: 1
-          description: 'Field definitions: FieldInput, or ExamFieldInput / EvaluationFieldInput when scene is exam / evaluation'
+          description: 'Field definitions: FieldInput, or EvaluationFieldInput when scene is evaluation'
         setting:
           $ref: '#/components/schemas/FormSettingWriteInput'
         folder_token:
@@ -13554,7 +14709,6 @@ components:
           - survey
           - registry
           - vote
-          - exam
           - reservation
           - customer_acquisition
           - evaluation
@@ -13605,7 +14759,6 @@ components:
           - survey
           - registry
           - vote
-          - exam
           - reservation
           - customer_acquisition
           - evaluation
@@ -14467,7 +15620,6 @@ components:
           - show_message
           - redirect
           - reports
-          - exam_score
           description: Only show_message while the lucky wheel is on
         success_redirect_url:
           type: string
@@ -15434,9 +16586,8 @@ components:
               type: array
               description: Fields to add; each may carry `position` (0-based) to set where it is inserted, otherwise it is appended at the end
               items:
-                description: A FieldInput; on an exam / evaluation form an ExamFieldInput / EvaluationFieldInput, on a table a TableColumnInput
+                description: A FieldInput; on an evaluation form an EvaluationFieldInput, on a table a TableColumnInput
                 anyOf:
-                - $ref: '#/components/schemas/ExamFieldInput'
                 - $ref: '#/components/schemas/EvaluationFieldInput'
                 - $ref: '#/components/schemas/TableColumnInput'
             remove:
@@ -16592,7 +17743,7 @@ components:
           - between
           - like
           - not_like
-          description: 'What the trigger field takes, by type: like / not_like on TextField, TextArea, EmailField, MobileField, IdCardField, NameField, TelephoneField, LinkField, FillInBlank, ShortAnswer; equal / none_in on RadioButton, CheckBox, DropDown, SortField, ReservationField, ImageRadioButton, ImageCheckBox, SingleSelect, MultiSelect, ImageSingleSelect, ImageMultiSelect, TrueOrFalse, DropDownSelect, Department, Grade; between on RatingField, NpsField, Rating, Nps; equal on CascadeDropDown. Defaults to the first of them. equal holds when the answer has any of the values, none_in when it has none of them'
+          description: 'What the trigger field takes, by type: like / not_like on TextField, TextArea, EmailField, MobileField, IdCardField, NameField, TelephoneField, LinkField; equal / none_in on RadioButton, CheckBox, DropDown, SortField, ReservationField, ImageRadioButton, ImageCheckBox, SingleSelect, MultiSelect, ImageSingleSelect, ImageMultiSelect, DropDownSelect; between on RatingField, NpsField, Rating, Nps; equal on CascadeDropDown. Defaults to the first of them. equal holds when the answer has any of the values, none_in when it has none of them'
         value:
           type:
           - string
@@ -17458,7 +18609,6 @@ components:
           - show_message
           - redirect
           - reports
-          - exam_score
           description: Only show_message while the lucky wheel is on; switching to redirect, or changing the saved success_redirect_url / success_redirect_fields, needs a plan that includes "Success redirect" (402 otherwise), and any other mode clears them
         success_redirect_url:
           type: string
@@ -17781,19 +18931,6 @@ components:
         retry:
           type: boolean
           description: Whether retaking is allowed
-    FormIntervalCommentInput:
-      type: object
-      properties:
-        start_point:
-          type: number
-          description: Not less than 0
-        end_point:
-          type: number
-          description: Not less than start_point, and not above the exam's total score (the sum of every scored question's score)
-        comment:
-          type: string
-        retry:
-          type: boolean
     AntiCheatingSetting:
       type: object
       description: Anti-cheating while the form is being filled in
@@ -17849,212 +18986,6 @@ components:
           minimum: 0
           maximum: 10000
           description: Switches allowed; one more submits the answers automatically
-      additionalProperties: false
-    ExamSetting:
-      type: object
-      description: Exam settings; an empty object when the form has no exam settings record yet. Keys whose value is null are omitted
-      properties:
-        notice_after_filling_mode:
-          type: string
-          enum:
-          - appreciation
-          - grade
-          - explaination
-          - none
-          - answer
-          description: What to show after the exam is handed in
-        show_timeout:
-          type: boolean
-          description: Whether the exam is timed
-        limited_time:
-          type: integer
-          description: Time limit in minutes
-        need_attention:
-          type: string
-          description: Instructions shown before the exam
-        show_dispatcher_structure:
-          type: boolean
-          description: Show need_attention on the page before the exam
-        show_question_settings_structure:
-          type: boolean
-          description: Show the question structure on the page before the exam
-        start_to_answer_button_text:
-          type: string
-          description: Text of the button on the page before the exam that starts it
-        interval_comments:
-          type: array
-          description: Score-range comments; returned only when score-range comments are on
-          items:
-            $ref: '#/components/schemas/IntervalComment'
-        random_questions:
-          type: object
-          description: Random questions, drawn for each examinee
-          required:
-          - enabled
-          - mode
-          - total
-          - shuffle
-          - question_types
-          properties:
-            enabled:
-              type: boolean
-            mode:
-              type: string
-              enum:
-              - by_type
-              - from_all
-              description: by_type draws `count` of each question type; from_all draws `count` from all exam questions
-            count:
-              type: integer
-              description: Questions drawn in from_all mode
-            total:
-              type: integer
-              description: Exam questions on the form
-            shuffle:
-              type: boolean
-              description: Whether the question order is shuffled
-            question_types:
-              type: array
-              description: Every question type, with what by_type draws of it
-              items:
-                type: object
-                required:
-                - question_type
-                - count
-                - total
-                properties:
-                  question_type:
-                    type: string
-                    enum:
-                    - single_select_only_fields
-                    - multi_select_fields
-                    - true_or_false_fields
-                    - simple_text_fields
-                    - multi_text_fields
-                  count:
-                    type: integer
-                    description: Questions of this type drawn in by_type mode
-                  total:
-                    type: integer
-                    description: Questions of this type on the form
-        anti_cheating:
-          $ref: '#/components/schemas/AntiCheatingSetting'
-    ExamSettingInput:
-      type: object
-      description: Request body of PATCH /forms/{form_token}/exam_setting; only the keys present are written
-      properties:
-        notice_after_filling_mode:
-          type: string
-          enum:
-          - appreciation
-          - grade
-          - explaination
-          - none
-          - answer
-          description: Changing to a different mode other than none requires a plan that supports showing scores
-        show_timeout:
-          type: boolean
-          description: 'Turns on the exam time limit. Mutually exclusive with required on exam question fields: passing true returns 400 when the form already has a required question; once on, question fields can no longer be set as required (required on examinee info fields is unaffected)'
-        limited_time:
-          type: integer
-          minimum: 1
-          maximum: 9999
-          description: Time limit in minutes
-        need_attention:
-          type: string
-        show_dispatcher_structure:
-          type: boolean
-          description: Show need_attention on the page before the exam starts; with show_question_settings_structure also false, examinees go straight to the questions
-        show_question_settings_structure:
-          type: boolean
-          description: Show the question structure (how many questions of each type) on the page before the exam starts
-        start_to_answer_button_text:
-          type: string
-          maxLength: 10
-          description: Text of the button on the page before the exam that starts it; empty shows the default text
-        success_message_rich_text:
-          type: string
-          description: Rich-text message shown after the exam is handed in; written only when the plan supports showing scores. A field's api_code in `$( )`, e.g. `$(field_1)`, shows that field's value in the entry just submitted; reads return the text as written
-        interval_comments:
-          type: array
-          description: Replaces the score-range comments as a whole; ranges must not overlap. Takes effect only when notice_after_filling_mode is grade / explaination / answer; an empty array is ignored
-          items:
-            $ref: '#/components/schemas/FormIntervalCommentInput'
-        random_questions:
-          type: object
-          description: Random questions; only the keys present are written. Turning it on takes `mode`, `by_type` takes `question_types` and `from_all` takes `count`
-          properties:
-            enabled:
-              type: boolean
-              description: Draw questions at random for each examinee; false turns it off and keeps the rest. Turning it on returns 400 while a field_rules or redirect_rules condition uses an exam question; once on, PATCH /forms/{form_token} cannot add rules
-            mode:
-              type: string
-              enum:
-              - by_type
-              - from_all
-              description: by_type draws a count of each question type; from_all draws `count` from all exam questions
-            count:
-              type: integer
-              minimum: 1
-              description: Questions to draw in from_all mode; while random questions are on, at most `random_questions.total` in GET
-            question_types:
-              type: array
-              minItems: 1
-              description: Replaces the by_type counts as a whole; list each type once, and a type left out draws none. While random questions are on, the counts must add up to more than 0
-              items:
-                type: object
-                required:
-                - question_type
-                - count
-                properties:
-                  question_type:
-                    type: string
-                    enum:
-                    - single_select_only_fields
-                    - multi_select_fields
-                    - true_or_false_fields
-                    - simple_text_fields
-                    - multi_text_fields
-                    description: GET lists every type with the questions it has
-                  count:
-                    type: integer
-                    minimum: 0
-                    description: Questions to draw of this type; while random questions are on, at most the type's `total` in GET
-                additionalProperties: false
-            shuffle:
-              type: boolean
-              description: Shuffle the question order
-          additionalProperties: false
-          allOf:
-          - if:
-              properties:
-                enabled:
-                  const: true
-              required:
-              - enabled
-            then:
-              required:
-              - mode
-          - if:
-              properties:
-                mode:
-                  const: by_type
-              required:
-              - mode
-            then:
-              required:
-              - question_types
-          - if:
-              properties:
-                mode:
-                  const: from_all
-              required:
-              - mode
-            then:
-              required:
-              - count
-        anti_cheating:
-          $ref: '#/components/schemas/AntiCheatingSettingInput'
       additionalProperties: false
     CheckinDateSetting:
       type: object
@@ -20140,6 +21071,7 @@ components:
             - field_api_code
             - field_label
             - fuzzy
+            - sms_verification
             properties:
               field_api_code:
                 type: string
@@ -20149,6 +21081,9 @@ components:
               fuzzy:
                 type: boolean
                 description: Matches rows whose value contains what the visitor gives, rather than equals it
+              sms_verification:
+                type: boolean
+                description: The visitor confirms this mobile with an SMS code before any row is returned
     ArtifactDataSourceListResponse:
       type: object
       required:
@@ -25751,7 +26686,7 @@ components:
     SingleSelectInput:
       type: object
       title: SingleSelectInput
-      description: SingleSelect question, stored as RadioButton; only when scene is exam / evaluation
+      description: SingleSelect question, stored as RadioButton; only when scene is evaluation
       additionalProperties: false
       required:
       - type
@@ -25901,7 +26836,7 @@ components:
     MultiSelectInput:
       type: object
       title: MultiSelectInput
-      description: MultiSelect question, stored as CheckBox; only when scene is exam / evaluation
+      description: MultiSelect question, stored as CheckBox; only when scene is evaluation
       additionalProperties: false
       required:
       - type
@@ -26103,7 +27038,7 @@ components:
     ImageSingleSelectInput:
       type: object
       title: ImageSingleSelectInput
-      description: ImageSingleSelect question, stored as ImageRadioButton; only when scene is exam / evaluation
+      description: ImageSingleSelect question, stored as ImageRadioButton; only when scene is evaluation
       additionalProperties: false
       required:
       - type
@@ -26240,7 +27175,7 @@ components:
     ImageMultiSelectInput:
       type: object
       title: ImageMultiSelectInput
-      description: ImageMultiSelect question, stored as ImageCheckBox; only when scene is exam / evaluation
+      description: ImageMultiSelect question, stored as ImageCheckBox; only when scene is evaluation
       additionalProperties: false
       required:
       - type
@@ -26412,159 +27347,10 @@ components:
                     items:
                       type: string
                     minItems: 1
-    TrueOrFalseInput:
-      type: object
-      title: TrueOrFalseInput
-      description: TrueOrFalse question, stored as RadioButton; only when scene is exam
-      additionalProperties: false
-      required:
-      - type
-      - label
-      - choices
-      - answers
-      properties:
-        type:
-          const: TrueOrFalse
-        label:
-          type:
-          - string
-          - 'null'
-          description: 'Field label. Bold and colors are written as HTML with <strong>, <span style="color: ...; background-color: ...">, <p> and <br>; other tags are dropped, keeping their text. Read back as plain text, and as HTML in raw_label'
-        cid:
-          type: string
-          description: Temporary id within this request, for formulas and the like to refer to
-        notes:
-          type:
-          - string
-          - 'null'
-          description: Text shown under the field label
-        customized_validation_message:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
-        private:
-          type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
-        required:
-          type: boolean
-          description: Required
-        position:
-          type: integer
-          minimum: 0
-          description: Target position of the field in the form, from 0; appended at the end by default
-        other_choice_required:
-          type: boolean
-          description: Choosing the "Other" choice requires the extra text
-        choices:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/ChoiceInput'
-          description: Choices
-          maxItems: 1000
-        calculable:
-          type: boolean
-          description: Give each choice a numeric value; when on, every (leaf) choice must carry operand_value
-        choices_layout:
-          type:
-          - string
-          - 'null'
-          description: How the choices are laid out
-        random_choices:
-          type: boolean
-          description: Shuffle the choices each time the form opens
-        hide_choice_when_quota_empty:
-          type: boolean
-          description: Hide a choice from fillers once its places run out, instead of showing it as full
-        quota_blank_warning:
-          type:
-          - string
-          - 'null'
-          description: 'Text a choice shows once its places run out, and the prompt of a drop-down whose choices are all full; null keeps the default text. At most 20 units: a Chinese character is one unit, any other character makes one unit with the character after it, and a line feed (\n, not \r) is skipped and ends the unit before it'
-        quota_cycle_rule:
-          type:
-          - string
-          - 'null'
-          enum:
-          - fixed
-          - per_day
-          - per_week
-          -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
-        hide_quota:
-          type: boolean
-          description: Do not show fillers how many places a choice has left
-        quota_recoverable:
-          type: boolean
-          description: Give a choice its place back when an entry that took it is deleted; on unless set false
-        grids_to_occupy:
-          type:
-          - integer
-          - 'null'
-          minimum: 1
-          maximum: 3
-          description: Width in quarters of the row, so fields can sit side by side (2 = half); null for the whole row. Phones narrower than 576px always show one field per row
-        start_new_row:
-          type: boolean
-          description: Start a new row with this field instead of placing it beside the one before; applies only with grids_to_occupy
-        show_part_description:
-          type: boolean
-          description: Collapse a long description (notes; the body of a SectionBreak) on the fill page, with a link to expand it
-        cache_data:
-          type: boolean
-          description: Fill the field in with what the filler submitted last time in the same browser
-        answers:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/AnswerInput'
-          description: Correct answers and their scores; for a choice question, value is the choice label
-        answer_setting_mode:
-          type: string
-          enum:
-          - absolute
-          description: Scoring mode; absolute by default (scores only when fully correct)
-        answer_explanation:
-          type: string
-          description: Explanation of the answer
-        raw_label:
-          type:
-          - string
-          - 'null'
-          description: The label as HTML, with its formatting. Ignored on write; write the formatting in label
-      allOf:
-      - description: With calculable=true, every choice needs an operand_value
-        if:
-          properties:
-            calculable:
-              const: true
-          required:
-          - calculable
-        then:
-          properties:
-            choices:
-              items:
-                required:
-                - operand_value
-      - description: absolute mode takes a single answer
-        if:
-          anyOf:
-          - not:
-              required:
-              - answer_setting_mode
-          - properties:
-              answer_setting_mode:
-                const: absolute
-        then:
-          properties:
-            answers:
-              maxItems: 1
     DropDownSelectInput:
       type: object
       title: DropDownSelectInput
-      description: DropDownSelect question, stored as DropDown; only when scene is exam / evaluation
+      description: DropDownSelect question, stored as DropDown; only when scene is evaluation
       additionalProperties: false
       required:
       - type
@@ -26698,450 +27484,6 @@ components:
               items:
                 required:
                 - operand_value
-      - description: absolute mode takes a single answer
-        if:
-          anyOf:
-          - not:
-              required:
-              - answer_setting_mode
-          - properties:
-              answer_setting_mode:
-                const: absolute
-        then:
-          properties:
-            answers:
-              maxItems: 1
-    FillInBlankInput:
-      type: object
-      title: FillInBlankInput
-      description: FillInBlank question, stored as TextField; only when scene is exam
-      additionalProperties: false
-      required:
-      - type
-      - label
-      - answers
-      properties:
-        type:
-          const: FillInBlank
-        label:
-          type:
-          - string
-          - 'null'
-          description: 'Field label. Bold and colors are written as HTML with <strong>, <span style="color: ...; background-color: ...">, <p> and <br>; other tags are dropped, keeping their text. Read back as plain text, and as HTML in raw_label'
-        cid:
-          type: string
-          description: Temporary id within this request, for formulas and the like to refer to
-        notes:
-          type:
-          - string
-          - 'null'
-          description: Text shown under the field label
-        customized_validation_message:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
-        private:
-          type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
-        required:
-          type: boolean
-          description: Required
-        position:
-          type: integer
-          minimum: 0
-          description: Target position of the field in the form, from 0; appended at the end by default
-        unique:
-          type: boolean
-          description: Refuse a value an existing entry already has
-        predefined_value:
-          type:
-          - string
-          - 'null'
-          description: Default value
-        placeholder:
-          type:
-          - string
-          - 'null'
-          description: Grey hint inside the empty input box, gone once the filler types
-        minimum_length:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-          maximum: 300
-          description: Minimum number of characters in an answer
-        maximum_length:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-          maximum: 300
-          description: Maximum number of characters in an answer; 0 or null for no limit
-        scannable:
-          type: boolean
-          description: Let the filler fill this field by scanning a QR code or barcode when the form is opened in WeChat; does not work on a form served from a custom domain
-        access_control_list_limit:
-          type: boolean
-          description: Check each submitted value against acl_values; needs a non-empty acl_values
-        access_control_type:
-          type:
-          - string
-          - 'null'
-          enum:
-          - white
-          - black
-          -
-          description: white accepts only values in acl_values, black refuses them and needs a plan with the field blacklist; a new field defaults to white, and an update without it keeps the stored type
-        acl_values:
-          type: array
-          maxItems: 5000
-          items:
-            type: string
-          description: The list, one value per item; replaces the whole list, and blank items are dropped
-        format_validation_type:
-          type:
-          - string
-          - 'null'
-          enum:
-          - chinese_only
-          - custom_regex_format
-          - english_only
-          - id_card_format
-          - plate_number_format
-          - qq_number_format
-          -
-          description: Format the filler must type; null for none. custom_regex_format checks custom_validation_regex and needs a plan with the custom regex
-        custom_validation_regex:
-          type:
-          - string
-          - 'null'
-          maxLength: 1215
-          description: Regex checked when format_validation_type is custom_regex_format, between slashes with optional flags i, m or x, e.g. /^0{3}\d{4}$/
-        grids_to_occupy:
-          type:
-          - integer
-          - 'null'
-          minimum: 1
-          maximum: 3
-          description: Width in quarters of the row, so fields can sit side by side (2 = half); null for the whole row. Phones narrower than 576px always show one field per row
-        start_new_row:
-          type: boolean
-          description: Start a new row with this field instead of placing it beside the one before; applies only with grids_to_occupy
-        limit_hint:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Text the fill page shows for the limits of the field, such as its number of characters, choices or files, its range or its dates, in place of the one it words from them; null for that worded one, an empty string to show none. Leading and trailing spaces are trimmed. Like the form editor, a change to the limits or the type resets it to null, unless the same request gives a different limit_hint
-        show_part_description:
-          type: boolean
-          description: Collapse a long description (notes; the body of a SectionBreak) on the fill page, with a link to expand it
-        cache_data:
-          type: boolean
-          description: Fill the field in with what the filler submitted last time in the same browser
-        answers:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/AnswerInput'
-          description: The correct answer and its score; in relative mode, the value lists every accepted text separated by half-width commas
-          maxItems: 1
-        answer_setting_mode:
-          type: string
-          enum:
-          - absolute
-          - relative
-          description: Scoring mode; absolute by default (scores only when fully correct)
-        answer_explanation:
-          type: string
-          description: Explanation of the answer
-        raw_label:
-          type:
-          - string
-          - 'null'
-          description: The label as HTML, with its formatting. Ignored on write; write the formatting in label
-      allOf:
-      - description: absolute mode takes a single answer
-        if:
-          anyOf:
-          - not:
-              required:
-              - answer_setting_mode
-          - properties:
-              answer_setting_mode:
-                const: absolute
-        then:
-          properties:
-            answers:
-              maxItems: 1
-    ShortAnswerInput:
-      type: object
-      title: ShortAnswerInput
-      description: ShortAnswer question, stored as TextArea; only when scene is exam
-      additionalProperties: false
-      required:
-      - type
-      - label
-      - answers
-      properties:
-        type:
-          const: ShortAnswer
-        label:
-          type:
-          - string
-          - 'null'
-          description: 'Field label. Bold and colors are written as HTML with <strong>, <span style="color: ...; background-color: ...">, <p> and <br>; other tags are dropped, keeping their text. Read back as plain text, and as HTML in raw_label'
-        cid:
-          type: string
-          description: Temporary id within this request, for formulas and the like to refer to
-        notes:
-          type:
-          - string
-          - 'null'
-          description: Text shown under the field label
-        customized_validation_message:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
-        private:
-          type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
-        required:
-          type: boolean
-          description: Required
-        position:
-          type: integer
-          minimum: 0
-          description: Target position of the field in the form, from 0; appended at the end by default
-        unique:
-          type: boolean
-          description: Refuse a value an existing entry already has
-        predefined_value:
-          type:
-          - string
-          - 'null'
-          description: Default value
-        placeholder:
-          type:
-          - string
-          - 'null'
-          description: Grey hint inside the empty input box, gone once the filler types
-        minimum_length:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-          maximum: 10000
-          description: Minimum number of characters in an answer, not counting line breaks
-        maximum_length:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-          maximum: 10000
-          description: Maximum number of characters in an answer, not counting line breaks (the 10000-character cap on any answer does count them); 0 or null for no limit
-        grids_to_occupy:
-          type:
-          - integer
-          - 'null'
-          minimum: 1
-          maximum: 3
-          description: Width in quarters of the row, so fields can sit side by side (2 = half); null for the whole row. Phones narrower than 576px always show one field per row
-        start_new_row:
-          type: boolean
-          description: Start a new row with this field instead of placing it beside the one before; applies only with grids_to_occupy
-        limit_hint:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Text the fill page shows for the limits of the field, such as its number of characters, choices or files, its range or its dates, in place of the one it words from them; null for that worded one, an empty string to show none. Leading and trailing spaces are trimmed. Like the form editor, a change to the limits or the type resets it to null, unless the same request gives a different limit_hint
-        show_part_description:
-          type: boolean
-          description: Collapse a long description (notes; the body of a SectionBreak) on the fill page, with a link to expand it
-        cache_data:
-          type: boolean
-          description: Fill the field in with what the filler submitted last time in the same browser
-        answers:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/AnswerInput'
-          description: The correct answer and its score; in relative mode, the value lists every accepted text separated by half-width commas
-          maxItems: 1
-        answer_setting_mode:
-          type: string
-          enum:
-          - absolute
-          - relative
-          description: Scoring mode; absolute by default (scores only when fully correct)
-        answer_explanation:
-          type: string
-          description: Explanation of the answer
-        raw_label:
-          type:
-          - string
-          - 'null'
-          description: The label as HTML, with its formatting. Ignored on write; write the formatting in label
-      allOf:
-      - description: absolute mode takes a single answer
-        if:
-          anyOf:
-          - not:
-              required:
-              - answer_setting_mode
-          - properties:
-              answer_setting_mode:
-                const: absolute
-        then:
-          properties:
-            answers:
-              maxItems: 1
-    FillInNumberInput:
-      type: object
-      title: FillInNumberInput
-      description: FillInNumber question, stored as NumberField; only when scene is exam
-      additionalProperties: false
-      required:
-      - type
-      - label
-      - answers
-      properties:
-        type:
-          const: FillInNumber
-        label:
-          type:
-          - string
-          - 'null'
-          description: 'Field label. Bold and colors are written as HTML with <strong>, <span style="color: ...; background-color: ...">, <p> and <br>; other tags are dropped, keeping their text. Read back as plain text, and as HTML in raw_label'
-        cid:
-          type: string
-          description: Temporary id within this request, for formulas and the like to refer to
-        notes:
-          type:
-          - string
-          - 'null'
-          description: Text shown under the field label
-        customized_validation_message:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
-        private:
-          type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
-        required:
-          type: boolean
-          description: Required
-        position:
-          type: integer
-          minimum: 0
-          description: Target position of the field in the form, from 0; appended at the end by default
-        unique:
-          type: boolean
-          description: Refuse a value an existing entry already has
-        predefined_value:
-          type:
-          - number
-          - string
-          - 'null'
-          description: Default value, with no more decimal places than precision
-        placeholder:
-          type:
-          - string
-          - 'null'
-          description: Grey hint inside the empty input box, gone once the filler types
-        range_min:
-          type:
-          - number
-          - 'null'
-          description: Minimum value, inclusive
-        range_max:
-          type:
-          - number
-          - 'null'
-          description: Maximum value, inclusive
-        precision:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-          maximum: 14
-          description: Decimal places of a form field; refused on a table column, which takes display_precision
-        display_as_percentage:
-          type: boolean
-          description: Show as a percentage; cannot be combined with thousands_separator
-        thousands_separator:
-          type: boolean
-          description: Show a thousands separator; cannot be combined with display_as_percentage
-        icon_type:
-          type:
-          - string
-          - 'null'
-          enum:
-          - none
-          - number-2
-          - dollar1
-          - cny1
-          -
-          description: Field icon
-        grids_to_occupy:
-          type:
-          - integer
-          - 'null'
-          minimum: 1
-          maximum: 3
-          description: Width in quarters of the row, so fields can sit side by side (2 = half); null for the whole row. Phones narrower than 576px always show one field per row
-        start_new_row:
-          type: boolean
-          description: Start a new row with this field instead of placing it beside the one before; applies only with grids_to_occupy
-        limit_hint:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Text the fill page shows for the limits of the field, such as its number of characters, choices or files, its range or its dates, in place of the one it words from them; null for that worded one, an empty string to show none. Leading and trailing spaces are trimmed. Like the form editor, a change to the limits or the type resets it to null, unless the same request gives a different limit_hint
-        show_part_description:
-          type: boolean
-          description: Collapse a long description (notes; the body of a SectionBreak) on the fill page, with a link to expand it
-        cache_data:
-          type: boolean
-          description: Fill the field in with what the filler submitted last time in the same browser
-        answers:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/AnswerInput'
-          description: Correct answers and their scores; for a choice question, value is the choice label
-        answer_setting_mode:
-          type: string
-          enum:
-          - absolute
-          description: Scoring mode; absolute by default (scores only when fully correct)
-        answer_explanation:
-          type: string
-          description: Explanation of the answer
-        raw_label:
-          type:
-          - string
-          - 'null'
-          description: The label as HTML, with its formatting. Ignored on write; write the formatting in label
-      allOf:
-      - description: display_as_percentage and thousands_separator cannot both be true
-        not:
-          properties:
-            display_as_percentage:
-              const: true
-            thousands_separator:
-              const: true
-          required:
-          - display_as_percentage
-          - thousands_separator
       - description: absolute mode takes a single answer
         if:
           anyOf:
@@ -27357,246 +27699,6 @@ components:
           properties:
             answers:
               maxItems: 1
-    DepartmentInput:
-      type: object
-      title: DepartmentInput
-      description: Department question, stored as RadioButton; only when scene is exam
-      additionalProperties: false
-      required:
-      - type
-      - label
-      properties:
-        type:
-          const: Department
-        label:
-          type:
-          - string
-          - 'null'
-          description: 'Field label. Bold and colors are written as HTML with <strong>, <span style="color: ...; background-color: ...">, <p> and <br>; other tags are dropped, keeping their text. Read back as plain text, and as HTML in raw_label'
-        cid:
-          type: string
-          description: Temporary id within this request, for formulas and the like to refer to
-        notes:
-          type:
-          - string
-          - 'null'
-          description: Text shown under the field label
-        customized_validation_message:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
-        private:
-          type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
-        required:
-          type: boolean
-          description: Required
-        position:
-          type: integer
-          minimum: 0
-          description: Target position of the field in the form, from 0; appended at the end by default
-        other_choice_required:
-          type: boolean
-          description: Choosing the "Other" choice requires the extra text
-        choices:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/ChoiceInput'
-          description: Choices
-          maxItems: 1000
-        calculable:
-          type: boolean
-          description: Give each choice a numeric value; when on, every (leaf) choice must carry operand_value
-        choices_layout:
-          type:
-          - string
-          - 'null'
-          description: How the choices are laid out
-        random_choices:
-          type: boolean
-          description: Shuffle the choices each time the form opens
-        hide_choice_when_quota_empty:
-          type: boolean
-          description: Hide a choice from fillers once its places run out, instead of showing it as full
-        quota_blank_warning:
-          type:
-          - string
-          - 'null'
-          description: 'Text a choice shows once its places run out, and the prompt of a drop-down whose choices are all full; null keeps the default text. At most 20 units: a Chinese character is one unit, any other character makes one unit with the character after it, and a line feed (\n, not \r) is skipped and ends the unit before it'
-        quota_cycle_rule:
-          type:
-          - string
-          - 'null'
-          enum:
-          - fixed
-          - per_day
-          - per_week
-          -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
-        hide_quota:
-          type: boolean
-          description: Do not show fillers how many places a choice has left
-        quota_recoverable:
-          type: boolean
-          description: Give a choice its place back when an entry that took it is deleted; on unless set false
-        grids_to_occupy:
-          type:
-          - integer
-          - 'null'
-          minimum: 1
-          maximum: 3
-          description: Width in quarters of the row, so fields can sit side by side (2 = half); null for the whole row. Phones narrower than 576px always show one field per row
-        start_new_row:
-          type: boolean
-          description: Start a new row with this field instead of placing it beside the one before; applies only with grids_to_occupy
-        show_part_description:
-          type: boolean
-          description: Collapse a long description (notes; the body of a SectionBreak) on the fill page, with a link to expand it
-        cache_data:
-          type: boolean
-          description: Fill the field in with what the filler submitted last time in the same browser
-        raw_label:
-          type:
-          - string
-          - 'null'
-          description: The label as HTML, with its formatting. Ignored on write; write the formatting in label
-      allOf:
-      - description: With calculable=true, every choice needs an operand_value
-        if:
-          properties:
-            calculable:
-              const: true
-          required:
-          - calculable
-        then:
-          properties:
-            choices:
-              items:
-                required:
-                - operand_value
-    GradeInput:
-      type: object
-      title: GradeInput
-      description: Grade question, stored as RadioButton; only when scene is exam
-      additionalProperties: false
-      required:
-      - type
-      - label
-      properties:
-        type:
-          const: Grade
-        label:
-          type:
-          - string
-          - 'null'
-          description: 'Field label. Bold and colors are written as HTML with <strong>, <span style="color: ...; background-color: ...">, <p> and <br>; other tags are dropped, keeping their text. Read back as plain text, and as HTML in raw_label'
-        cid:
-          type: string
-          description: Temporary id within this request, for formulas and the like to refer to
-        notes:
-          type:
-          - string
-          - 'null'
-          description: Text shown under the field label
-        customized_validation_message:
-          type:
-          - string
-          - 'null'
-          maxLength: 50
-          description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
-        private:
-          type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
-        required:
-          type: boolean
-          description: Required
-        position:
-          type: integer
-          minimum: 0
-          description: Target position of the field in the form, from 0; appended at the end by default
-        other_choice_required:
-          type: boolean
-          description: Choosing the "Other" choice requires the extra text
-        choices:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/ChoiceInput'
-          description: Choices
-          maxItems: 1000
-        calculable:
-          type: boolean
-          description: Give each choice a numeric value; when on, every (leaf) choice must carry operand_value
-        choices_layout:
-          type:
-          - string
-          - 'null'
-          description: How the choices are laid out
-        random_choices:
-          type: boolean
-          description: Shuffle the choices each time the form opens
-        hide_choice_when_quota_empty:
-          type: boolean
-          description: Hide a choice from fillers once its places run out, instead of showing it as full
-        quota_blank_warning:
-          type:
-          - string
-          - 'null'
-          description: 'Text a choice shows once its places run out, and the prompt of a drop-down whose choices are all full; null keeps the default text. At most 20 units: a Chinese character is one unit, any other character makes one unit with the character after it, and a line feed (\n, not \r) is skipped and ends the unit before it'
-        quota_cycle_rule:
-          type:
-          - string
-          - 'null'
-          enum:
-          - fixed
-          - per_day
-          - per_week
-          -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
-        hide_quota:
-          type: boolean
-          description: Do not show fillers how many places a choice has left
-        quota_recoverable:
-          type: boolean
-          description: Give a choice its place back when an entry that took it is deleted; on unless set false
-        grids_to_occupy:
-          type:
-          - integer
-          - 'null'
-          minimum: 1
-          maximum: 3
-          description: Width in quarters of the row, so fields can sit side by side (2 = half); null for the whole row. Phones narrower than 576px always show one field per row
-        start_new_row:
-          type: boolean
-          description: Start a new row with this field instead of placing it beside the one before; applies only with grids_to_occupy
-        show_part_description:
-          type: boolean
-          description: Collapse a long description (notes; the body of a SectionBreak) on the fill page, with a link to expand it
-        cache_data:
-          type: boolean
-          description: Fill the field in with what the filler submitted last time in the same browser
-        raw_label:
-          type:
-          - string
-          - 'null'
-          description: The label as HTML, with its formatting. Ignored on write; write the formatting in label
-      allOf:
-      - description: With calculable=true, every choice needs an operand_value
-        if:
-          properties:
-            calculable:
-              const: true
-          required:
-          - calculable
-        then:
-          properties:
-            choices:
-              items:
-                required:
-                - operand_value
     TableColumnInput:
       type: object
       description: A table column definition; type is limited to the column types a table supports, and a column takes no validations
@@ -28179,18 +28281,6 @@ components:
                       - PageBreak
                       - WidgetContact
                       - WidgetVideo
-      - description: scene=exam takes ExamFieldInput
-        if:
-          properties:
-            scene:
-              const: exam
-          required:
-          - scene
-        then:
-          properties:
-            fields:
-              items:
-                $ref: '#/components/schemas/ExamFieldInput'
       - description: scene=evaluation takes EvaluationFieldInput
         if:
           properties:
@@ -28208,7 +28298,6 @@ components:
           properties:
             scene:
               enum:
-              - exam
               - evaluation
           required:
           - scene
@@ -28217,12 +28306,11 @@ components:
             fields:
               items:
                 $ref: '#/components/schemas/FieldInput'
-      - description: scene=exam / quickpay takes no MultipleBlanksField
+      - description: scene=quickpay takes no MultipleBlanksField
         if:
           properties:
             scene:
               enum:
-              - exam
               - quickpay
           required:
           - scene
@@ -29778,9 +29866,6 @@ components:
             description: Source-tracking links (present when `include_extended_attributes=true`), same as `data` of `GET /forms/{form_token}/extended_attributes`
             items:
               $ref: '#/components/schemas/ExtendedAttribute'
-          exam_setting:
-            $ref: '#/components/schemas/ExamSetting'
-            description: Exam settings (present on an exam form when `include_exam_setting=true`), same as `GET /forms/{form_token}/exam_setting`
           evaluation_setting:
             $ref: '#/components/schemas/EvaluationSetting'
             description: Evaluation settings (present on an evaluation form when `include_evaluation_setting=true`), same as `GET /forms/{form_token}/evaluation_setting`
@@ -34577,176 +34662,6 @@ components:
         description: 'WEEKDAY(date): Day of the week, 1 for Sunday to 7 for Saturday'
       - const: YEAR
         description: 'YEAR(date): Four-digit year'
-    ExamFieldInput:
-      type: object
-      description: 'A field definition for scene=exam, branched on type: the FieldInput types this scene takes plus the ones only it takes'
-      required:
-      - type
-      - label
-      properties:
-        type:
-          type: string
-          enum:
-          - TextField
-          - TextArea
-          - NumberField
-          - EmailField
-          - MobileField
-          - IdCardField
-          - NameField
-          - RadioButton
-          - CheckBox
-          - DropDown
-          - DateTimeField
-          - RatingField
-          - TableField
-          - TelephoneField
-          - AddressField
-          - AttachmentField
-          - GeoField
-          - LinkField
-          - NpsField
-          - TimeField
-          - SortField
-          - ESignatureField
-          - AudioField
-          - CascadeDropDown
-          - LikertField
-          - MatrixField
-          - MatrixScaleField
-          - GoodsField
-          - FormulaField
-          - ReservationField
-          - FormAssociation
-          - ImageRadioButton
-          - ImageCheckBox
-          - SectionBreak
-          - PageBreak
-          - WidgetButton
-          - WidgetContact
-          - WidgetMap
-          - WidgetMarquee
-          - SingleSelect
-          - MultiSelect
-          - ImageSingleSelect
-          - ImageMultiSelect
-          - TrueOrFalse
-          - DropDownSelect
-          - FillInBlank
-          - ShortAnswer
-          - FillInNumber
-          - Department
-          - Grade
-        label:
-          type:
-          - string
-          - 'null'
-          description: 'Field label. Bold and colors are written as HTML with <strong>, <span style="color: ...; background-color: ...">, <p> and <br>; other tags are dropped, keeping their text. Read back as plain text, and as HTML in raw_label'
-      discriminator:
-        propertyName: type
-        mapping:
-          TextField: "#/components/schemas/TextFieldInput"
-          TextArea: "#/components/schemas/TextAreaInput"
-          NumberField: "#/components/schemas/NumberFieldInput"
-          EmailField: "#/components/schemas/EmailFieldInput"
-          MobileField: "#/components/schemas/MobileFieldInput"
-          IdCardField: "#/components/schemas/IdCardFieldInput"
-          NameField: "#/components/schemas/NameFieldInput"
-          RadioButton: "#/components/schemas/RadioButtonInput"
-          CheckBox: "#/components/schemas/CheckBoxInput"
-          DropDown: "#/components/schemas/DropDownInput"
-          DateTimeField: "#/components/schemas/DateTimeFieldInput"
-          RatingField: "#/components/schemas/RatingFieldInput"
-          TableField: "#/components/schemas/TableFieldInput"
-          TelephoneField: "#/components/schemas/TelephoneFieldInput"
-          AddressField: "#/components/schemas/AddressFieldInput"
-          AttachmentField: "#/components/schemas/AttachmentFieldInput"
-          GeoField: "#/components/schemas/GeoFieldInput"
-          LinkField: "#/components/schemas/LinkFieldInput"
-          NpsField: "#/components/schemas/NpsFieldInput"
-          TimeField: "#/components/schemas/TimeFieldInput"
-          SortField: "#/components/schemas/SortFieldInput"
-          ESignatureField: "#/components/schemas/ESignatureFieldInput"
-          AudioField: "#/components/schemas/AudioFieldInput"
-          CascadeDropDown: "#/components/schemas/CascadeDropDownInput"
-          LikertField: "#/components/schemas/LikertFieldInput"
-          MatrixField: "#/components/schemas/MatrixFieldInput"
-          MatrixScaleField: "#/components/schemas/MatrixScaleFieldInput"
-          GoodsField: "#/components/schemas/GoodsFieldInput"
-          FormulaField: "#/components/schemas/FormulaFieldInput"
-          ReservationField: "#/components/schemas/ReservationFieldInput"
-          FormAssociation: "#/components/schemas/FormAssociationInput"
-          ImageRadioButton: "#/components/schemas/ImageRadioButtonInput"
-          ImageCheckBox: "#/components/schemas/ImageCheckBoxInput"
-          SectionBreak: "#/components/schemas/SectionBreakInput"
-          PageBreak: "#/components/schemas/PageBreakInput"
-          WidgetButton: "#/components/schemas/WidgetButtonInput"
-          WidgetContact: "#/components/schemas/WidgetContactInput"
-          WidgetMap: "#/components/schemas/WidgetMapInput"
-          WidgetMarquee: "#/components/schemas/WidgetMarqueeInput"
-          SingleSelect: "#/components/schemas/SingleSelectInput"
-          MultiSelect: "#/components/schemas/MultiSelectInput"
-          ImageSingleSelect: "#/components/schemas/ImageSingleSelectInput"
-          ImageMultiSelect: "#/components/schemas/ImageMultiSelectInput"
-          TrueOrFalse: "#/components/schemas/TrueOrFalseInput"
-          DropDownSelect: "#/components/schemas/DropDownSelectInput"
-          FillInBlank: "#/components/schemas/FillInBlankInput"
-          ShortAnswer: "#/components/schemas/ShortAnswerInput"
-          FillInNumber: "#/components/schemas/FillInNumberInput"
-          Department: "#/components/schemas/DepartmentInput"
-          Grade: "#/components/schemas/GradeInput"
-      oneOf:
-      - $ref: '#/components/schemas/TextFieldInput'
-      - $ref: '#/components/schemas/TextAreaInput'
-      - $ref: '#/components/schemas/NumberFieldInput'
-      - $ref: '#/components/schemas/EmailFieldInput'
-      - $ref: '#/components/schemas/MobileFieldInput'
-      - $ref: '#/components/schemas/IdCardFieldInput'
-      - $ref: '#/components/schemas/NameFieldInput'
-      - $ref: '#/components/schemas/RadioButtonInput'
-      - $ref: '#/components/schemas/CheckBoxInput'
-      - $ref: '#/components/schemas/DropDownInput'
-      - $ref: '#/components/schemas/DateTimeFieldInput'
-      - $ref: '#/components/schemas/RatingFieldInput'
-      - $ref: '#/components/schemas/TableFieldInput'
-      - $ref: '#/components/schemas/TelephoneFieldInput'
-      - $ref: '#/components/schemas/AddressFieldInput'
-      - $ref: '#/components/schemas/AttachmentFieldInput'
-      - $ref: '#/components/schemas/GeoFieldInput'
-      - $ref: '#/components/schemas/LinkFieldInput'
-      - $ref: '#/components/schemas/NpsFieldInput'
-      - $ref: '#/components/schemas/TimeFieldInput'
-      - $ref: '#/components/schemas/SortFieldInput'
-      - $ref: '#/components/schemas/ESignatureFieldInput'
-      - $ref: '#/components/schemas/AudioFieldInput'
-      - $ref: '#/components/schemas/CascadeDropDownInput'
-      - $ref: '#/components/schemas/LikertFieldInput'
-      - $ref: '#/components/schemas/MatrixFieldInput'
-      - $ref: '#/components/schemas/MatrixScaleFieldInput'
-      - $ref: '#/components/schemas/GoodsFieldInput'
-      - $ref: '#/components/schemas/FormulaFieldInput'
-      - $ref: '#/components/schemas/ReservationFieldInput'
-      - $ref: '#/components/schemas/FormAssociationInput'
-      - $ref: '#/components/schemas/ImageRadioButtonInput'
-      - $ref: '#/components/schemas/ImageCheckBoxInput'
-      - $ref: '#/components/schemas/SectionBreakInput'
-      - $ref: '#/components/schemas/PageBreakInput'
-      - $ref: '#/components/schemas/WidgetButtonInput'
-      - $ref: '#/components/schemas/WidgetContactInput'
-      - $ref: '#/components/schemas/WidgetMapInput'
-      - $ref: '#/components/schemas/WidgetMarqueeInput'
-      - $ref: '#/components/schemas/SingleSelectInput'
-      - $ref: '#/components/schemas/MultiSelectInput'
-      - $ref: '#/components/schemas/ImageSingleSelectInput'
-      - $ref: '#/components/schemas/ImageMultiSelectInput'
-      - $ref: '#/components/schemas/TrueOrFalseInput'
-      - $ref: '#/components/schemas/DropDownSelectInput'
-      - $ref: '#/components/schemas/FillInBlankInput'
-      - $ref: '#/components/schemas/ShortAnswerInput'
-      - $ref: '#/components/schemas/FillInNumberInput'
-      - $ref: '#/components/schemas/DepartmentInput'
-      - $ref: '#/components/schemas/GradeInput'
-      title: ExamFieldInput
     EvaluationFieldInput:
       type: object
       description: 'A field definition for scene=evaluation, branched on type: the FieldInput types this scene takes plus the ones only it takes'
@@ -42604,13 +42519,13 @@ components:
           MultiSelect: "#/components/schemas/MultiSelect"
           ImageSingleSelect: "#/components/schemas/ImageSingleSelect"
           ImageMultiSelect: "#/components/schemas/ImageMultiSelect"
-          TrueOrFalse: "#/components/schemas/TrueOrFalse"
           DropDownSelect: "#/components/schemas/DropDownSelect"
+          Rating: "#/components/schemas/Rating"
+          Nps: "#/components/schemas/Nps"
+          TrueOrFalse: "#/components/schemas/TrueOrFalse"
           FillInBlank: "#/components/schemas/FillInBlank"
           ShortAnswer: "#/components/schemas/ShortAnswer"
           FillInNumber: "#/components/schemas/FillInNumber"
-          Rating: "#/components/schemas/Rating"
-          Nps: "#/components/schemas/Nps"
           Department: "#/components/schemas/Department"
           Grade: "#/components/schemas/Grade"
           ReversedAssociation: "#/components/schemas/ReversedAssociation"
@@ -42666,13 +42581,13 @@ components:
       - $ref: '#/components/schemas/MultiSelect'
       - $ref: '#/components/schemas/ImageSingleSelect'
       - $ref: '#/components/schemas/ImageMultiSelect'
-      - $ref: '#/components/schemas/TrueOrFalse'
       - $ref: '#/components/schemas/DropDownSelect'
+      - $ref: '#/components/schemas/Rating'
+      - $ref: '#/components/schemas/Nps'
+      - $ref: '#/components/schemas/TrueOrFalse'
       - $ref: '#/components/schemas/FillInBlank'
       - $ref: '#/components/schemas/ShortAnswer'
       - $ref: '#/components/schemas/FillInNumber'
-      - $ref: '#/components/schemas/Rating'
-      - $ref: '#/components/schemas/Nps'
       - $ref: '#/components/schemas/Department'
       - $ref: '#/components/schemas/Grade'
       - $ref: '#/components/schemas/ReversedAssociation'
@@ -45256,7 +45171,7 @@ components:
     MultipleBlanksFieldInput:
       type: object
       title: MultipleBlanksFieldInput
-      description: MultipleBlanksField field; a form of scene exam / quickpay takes none, on create or in fields.add
+      description: MultipleBlanksField field; a form of scene quickpay takes none, on create or in fields.add
       additionalProperties: false
       required:
       - type

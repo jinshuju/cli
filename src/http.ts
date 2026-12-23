@@ -128,17 +128,23 @@ function describeFailure(response: Response, text: string, parsed: ParsedBody): 
   }
   if (parsed.value === undefined || parsed.value === null) return status;
 
-  const body = parsed.value as Record<string, unknown>;
-  const stated = body.message ?? body.error_description;
-  if (typeof stated === 'string' && stated.trim()) {
-    const reasons = everyReason(body, stated);
-    const said = reasons
-      ? [withCode(reasons.head, body.error), ...reasons.rest.map((line) => `  ${line}`)]
-      : [withCode(stated, body.error)];
-    return [...said, ...restOf(body)].join('\n');
-  }
+  return reasonsOf(parsed.value as Record<string, unknown>) ?? `${status}: ${snippet(JSON.stringify(parsed.value))}`;
+}
 
-  return rowErrors(body) ?? `${status}: ${snippet(JSON.stringify(parsed.value))}`;
+/**
+ * What a refusal's body says, as text output shows it, or nothing when it says
+ * nothing it is known to say things by. Exported for a command that sends a
+ * list in parts: it corrects the positions in the body to the whole list's, and
+ * says the reasons again from what it corrected.
+ */
+export function reasonsOf(body: Record<string, unknown>): string | undefined {
+  const stated = body.message ?? body.error_description;
+  if (typeof stated !== 'string' || !stated.trim()) return rowErrors(body);
+  const reasons = everyReason(body, stated);
+  const said = reasons
+    ? [withCode(reasons.head, body.error), ...reasons.rest.map((line) => `  ${line}`)]
+    : [withCode(stated, body.error)];
+  return [...said, ...restOf(body)].join('\n');
 }
 
 /** What a refusal's lines above already say: the reason, the code and every reason in errors[]. */
@@ -181,8 +187,9 @@ const MAX_REASONS = 20;
  * entry by place would print it again for each, and two reasons at one place
  * (a field that may be one of several shapes) are two things to fix. The
  * places go in front of a line only when its message names none of them; an
- * older server's single `pointer` counts as one place. A list too long to read
- * is cut, and says how many it kept back.
+ * older server's single `pointer` counts as one place. An entry may also be the
+ * reason itself, a string, as the exam endpoints answer. A list too long to
+ * read is cut, and says how many it kept back.
  */
 function everyReason(body: Record<string, unknown>, stated: string): { head: string; rest: string[] } | undefined {
   const errors = body.errors;
@@ -191,10 +198,10 @@ function everyReason(body: Record<string, unknown>, stated: string): { head: str
   const lines: string[] = [];
   let first: string | undefined;
   for (const item of errors) {
-    if (item === null || typeof item !== 'object') continue;
-    const { message } = item as { message?: unknown };
+    if (item === null || (typeof item !== 'object' && typeof item !== 'string')) continue;
+    const message = typeof item === 'string' ? item : (item as { message?: unknown }).message;
     if (typeof message !== 'string' || !message.trim()) continue;
-    const places = placesOf(item);
+    const places = typeof item === 'string' ? [] : placesOf(item);
     const unplaced = places.length > 0 && !places.some((place) => message.includes(place));
     const line = unplaced ? `${placeList(places)}: ${message}` : message;
     if (lines.includes(line)) continue;

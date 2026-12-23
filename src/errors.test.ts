@@ -26,8 +26,8 @@ test('every kind of failure has its own exit code', () => {
 });
 
 test('an error that wraps another is sorted by what it wraps, but keeps its own words', () => {
-  const wrapped = new Error('form Kp7mQ2 was created, but its exam_setting was refused', {
-    cause: new HttpError('not an exam', 422, undefined)
+  const wrapped = new Error('form Kp7mQ2 was created, but its evaluation_setting was refused', {
+    cause: new HttpError('not an evaluation', 422, undefined)
   });
   const sorted = classify(wrapped);
   assert.equal(sorted.kind, 'refused');
