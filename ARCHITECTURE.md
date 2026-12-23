@@ -348,6 +348,8 @@ for the event loop to drain: a fetch aborted while connecting to a host that
 drops packets otherwise holds the process for undici's own ten-second connect
 timeout. A write that failed makes a command that succeeded exit 1, except
 EPIPE: a reader that stopped reading (`| head`) leaves the exit code as it was.
+`--all --output jsonl` asks after each page whether it was written
+(`CliRuntime.stdoutOpen`), and requests no more once a write has failed.
 
 Only `--help <key>` reaches the network. The command help and the root help
 stay synchronous and offline; the command help lists the payload's top-level

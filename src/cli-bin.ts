@@ -12,11 +12,6 @@ for (const stream of [process.stdout, process.stderr]) {
   });
 }
 
-const result = await runCli(process.argv.slice(2), {
-  stdout: (chunk) => void process.stdout.write(chunk),
-  terminal: { stdout: styleFor(process.stdout), stderr: styleFor(process.stderr) }
-});
-
 /**
  * Resolves once everything written to the stream so far has been handed to
  * the OS, or has failed to be. Writes go out in order, so the callback of this
@@ -31,6 +26,15 @@ function flushed(stream: NodeJS.WriteStream, text: string | undefined): Promise<
     });
   });
 }
+
+const result = await runCli(process.argv.slice(2), {
+  stdout: (chunk) => void process.stdout.write(chunk),
+  stdoutOpen: async () => {
+    await flushed(process.stdout, '');
+    return !failed.has(process.stdout);
+  },
+  terminal: { stdout: styleFor(process.stdout), stderr: styleFor(process.stderr) }
+});
 
 await Promise.all([flushed(process.stdout, result.stdout), flushed(process.stderr, result.stderr)]);
 // Exit now rather than when the event loop drains: a fetch given up on while

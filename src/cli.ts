@@ -102,8 +102,9 @@ async function runRemote(
     if (output === 'jsonl') {
       let gathered = '';
       const write = runtime.stdout ?? ((chunk: string) => (gathered += chunk));
-      await readAllPages(client, request, command.paginate, progress(), (rows) => {
+      await readAllPages(client, request, command.paginate, progress(), async (rows) => {
         for (const row of eachRow(rows)) write(`${JSON.stringify(row)}\n`);
+        return (await runtime.stdoutOpen?.()) ?? true;
       });
       return { exitCode: 0, stdout: gathered, stderr: '' };
     }
@@ -137,14 +138,15 @@ const MAX_PAGES = 200;
 
 /**
  * Every page of a listing, handed on a page at a time. A cursor is opaque: it
- * goes back exactly as it came. Answers how many rows there were.
+ * goes back exactly as it came. No more are read once `onPage` answers false.
+ * Answers how many rows there were.
  */
 async function readAllPages(
   client: HttpClient,
   request: HttpRequest,
   paginate: { items: string; cursor: string },
   watching: Progress,
-  onPage: (rows: unknown[], body: Record<string, unknown> | undefined) => void
+  onPage: (rows: unknown[], body: Record<string, unknown> | undefined) => void | Promise<boolean>
 ): Promise<number> {
   let count = 0;
   let cursor: string | undefined;
@@ -156,9 +158,10 @@ async function readAllPages(
     });
     const rows = (body?.[paginate.items] as unknown[] | undefined) ?? [];
     count += rows.length;
-    onPage(rows, body);
+    const wanted = await onPage(rows, body);
     page += 1;
     watching.step(`read ${page} page${page === 1 ? '' : 's'}, ${count} rows…`);
+    if (wanted === false) break;
     const next = body?.[paginate.cursor];
     if (next === undefined || next === null || next === '') break;
     // A server answering the cursor it was just given would be read forever.
