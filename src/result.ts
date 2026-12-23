@@ -16,6 +16,11 @@ export type CliRuntime = {
    * streamed is gathered into the result instead, which is what a test wants.
    */
   stdout?: (chunk: string) => void;
+  /**
+   * Whether what went to `stdout` was written, once it all has been: asked
+   * after each page, since a listing nobody reads any more needs no other.
+   */
+  stdoutOpen?: () => Promise<boolean>;
   /** How wide a table may be. Defaults to the terminal, or 120 through a pipe. */
   width?: number;
   /**
