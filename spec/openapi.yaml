@@ -5756,7 +5756,7 @@ paths:
       description: |
         Uploads an image for a form; it takes effect once a form, theme or public query references it.
         - `description` returns a `url` for an `<img src>` in the form `description` or a field's `notes`, at most 30 per form; every other type returns an `attachment_id` for the property that names that `image_type`.
-        - An `attachment_id` is taken only where its `image_type` goes, and only while the image is unused or already that form's; an image nothing uses within 7 days is deleted.
+        - An `attachment_id` is taken only where its `image_type` goes, and only while the image is unused or already that form's, or is a field image that form dropped; an image nothing uses within 7 days is deleted.
 
         OAuth scope: forms when `image_type` is field_choice, goods_item, contact_widget, reservation_item, opensearch_header or description; form_setting otherwise
       requestBody:
@@ -7508,7 +7508,7 @@ paths:
       tags:
       - OpenSearch
       summary: Create a public query
-      description: 'Creates a public query on the form given by form_token, with the current caller as its creator. The caller must be able to manage the form: no access returns 404, read but not manage returns 403; a plan without the public query feature returns 402. Fields referenced in search_field_rules must be searchable fields of the form, and those in display_field_rules must be displayable fields; otherwise returns 400 listing the available api_code values. search_field_rules / display_field_rules, when passed, cannot be empty arrays; scope_conditions requires a plan that supports limiting the range of searchable entries, and an editable display field a plan with `修改查询数据`. A preview image is generated asynchronously after saving. OAuth scope: forms'
+      description: 'Creates a public query on the form given by form_token, with the current caller as its creator. The caller must be able to manage the form: no access returns 404, read but not manage returns 403; a plan without the public query feature returns 402. Fields referenced in search_field_rules must be searchable fields of the form, and those in display_field_rules must be displayable fields; otherwise returns 400 listing the available api_code values. search_field_rules / display_field_rules cannot be empty arrays; scope_conditions requires a plan that supports limiting the range of searchable entries, and an editable display field a plan with `修改查询数据`. A preview image is generated asynchronously after saving. OAuth scope: forms'
       operationId: createOpensearchQuery
       requestBody:
         required: true
@@ -7521,6 +7521,7 @@ paths:
                 required:
                 - form_token
                 - name
+                - search_field_rules
                 - display_field_rules
                 properties:
                   form_token:
@@ -13002,6 +13003,11 @@ components:
           type:
           - string
           - 'null'
+        image_urls:
+          type: array
+          items:
+            type: string
+          description: URLs of the item's images, as its fill page shows them
         inventory:
           type:
           - integer
@@ -20140,6 +20146,7 @@ components:
             - field_api_code
             - field_label
             - fuzzy
+            - sms_verification
             properties:
               field_api_code:
                 type: string
@@ -20149,6 +20156,9 @@ components:
               fuzzy:
                 type: boolean
                 description: Matches rows whose value contains what the visitor gives, rather than equals it
+              sms_verification:
+                type: boolean
+                description: The visitor confirms this mobile with an SMS code before any row is returned
     ArtifactDataSourceListResponse:
       type: object
       required:
