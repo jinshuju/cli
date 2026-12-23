@@ -115,8 +115,8 @@ export interface Command {
   readonly render?: (body: unknown) => unknown;
   /**
    * What the text renderer cannot read off the payload: the key holding the
-   * listing when it is not `data` or the paginated one, and the lists inside
-   * a row that are the answer rather than detail.
+   * listing when it is not `data` or the paginated one, the lists inside a row
+   * that are the answer rather than detail, and the columns no row goes without.
    */
   readonly text?: TextHints;
 }

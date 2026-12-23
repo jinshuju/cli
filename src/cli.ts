@@ -83,7 +83,7 @@ async function runRemote(
 
   // A command that needs more than one round trip, or has to decide how many,
   // runs itself and answers with what should be printed.
-  const hints = { list: command.text?.list ?? command.paginate?.items, essentialLists: command.text?.essentialLists };
+  const hints = { ...command.text, list: command.text?.list ?? command.paginate?.items };
 
   if (command.run) {
     const payload = await command.run(input, client);

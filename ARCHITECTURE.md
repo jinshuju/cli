@@ -135,18 +135,18 @@ date and `config`'s way of writing a file, and nothing of the client;
 
 A `Command` is data, not a class:
 
-| field                                           | meaning                                                                                                      |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `path`                                          | the words that select it: `['entry', 'list']`                                                                |
-| `summary`, `description`, `examples`, `payload` | what help shows; nothing else is                                                                             |
-| `body`                                          | where `--json` / `--batch` goes, by the flags given: the operation, and `at` inside it, `--help <key>` reads |
-| `args`, `options`                               | what it accepts; anything not listed is refused                                                              |
-| `request(input)`                                | the one request the command is, for the commands that are one, made with `call`                              |
-| `run(input, client)`                            | for the commands that are more than one request, or must decide how many; returns what to print              |
-| `paginate`                                      | which keys hold the rows and the cursor, so `--all` can follow it                                            |
-| `select`, `render`                              | narrow the payload; reshape it for text only                                                                 |
-| `row`                                           | reshape each row of a listing, on every page `--all` reads as on one page                                    |
-| `text`                                          | hints the text renderer cannot read off the payload: the listing key, the lists worth breaking a table for   |
+| field                                           | meaning                                                                                                                                     |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                                          | the words that select it: `['entry', 'list']`                                                                                               |
+| `summary`, `description`, `examples`, `payload` | what help shows; nothing else is                                                                                                            |
+| `body`                                          | where `--json` / `--batch` goes, by the flags given: the operation, and `at` inside it, `--help <key>` reads                                |
+| `args`, `options`                               | what it accepts; anything not listed is refused                                                                                             |
+| `request(input)`                                | the one request the command is, for the commands that are one, made with `call`                                                             |
+| `run(input, client)`                            | for the commands that are more than one request, or must decide how many; returns what to print                                             |
+| `paginate`                                      | which keys hold the rows and the cursor, so `--all` can follow it                                                                           |
+| `select`, `render`                              | narrow the payload; reshape it for text only                                                                                                |
+| `row`                                           | reshape each row of a listing, on every page `--all` reads as on one page                                                                   |
+| `text`                                          | hints the text renderer cannot read off the payload: the listing key, the lists worth breaking a table for, the columns no row goes without |
 
 A command has one of `request` and `run`, never both. `run` exists for form
 create with an evaluation settings block (two requests, and the second may be

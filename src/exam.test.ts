@@ -472,3 +472,171 @@ test('an exam is no longer a kind of form, and an evaluation still is', async ()
   assert.equal(created.exitCode, 0, created.stderr);
   assert.deepEqual(h.requests[0]?.body, { name: '测评', fields: scored, scene: 'evaluation' });
 });
+
+const paper = (over: Record<string, unknown> = {}) => ({
+  token: 'Ap3kR7xQ2m',
+  examinee: { name: '张三', number: '20260001' },
+  attempt: 1,
+  state: 'submitted',
+  started_at: '2026-12-23T10:00:00+08:00',
+  deadline_at: '2026-12-23T10:30:00+08:00',
+  submitted_at: '2026-12-23T10:21:07+08:00',
+  submitted_by: 'examinee',
+  score: 45.5,
+  total_score: 60,
+  passed: true,
+  needs_marking: false,
+  ...over
+});
+
+/** A table as its cells: the columns are padded to the separator's widths, and these cells hold no wide character. */
+function cellsOf(table: string): Record<string, string>[] {
+  const lines = table.split('\n');
+  const at = lines.findIndex((line) => /^-+( {2}-+)*$/.test(line));
+  const spans = [...(lines[at] ?? '').matchAll(/-+/g)].map(({ 0: dashes, index }) => [index, index + dashes.length]);
+  const cut = (line: string) => spans.map(([from, to]) => line.slice(from, to).trim());
+  const heads = cut(lines[at - 1] ?? '');
+  return lines
+    .slice(at + 1)
+    .filter(Boolean)
+    .map((line) => Object.fromEntries(cut(line).map((cell, index) => [heads[index], cell])));
+}
+
+test('answer-paper list narrows by state and pages as the other listings do', async () => {
+  const list = ['exam', 'answer-paper', 'list', '--exam', 'Ex4mT7'];
+  const page = harness();
+  const result = await page.run([...list, '--state', 'submitted', '--limit', '20', '--next', '40']);
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(page.requests[0]?.method, 'GET');
+  assert.equal(page.requests[0]?.path, '/api/v1/exam/examinations/Ex4mT7/answer_papers');
+  assert.deepEqual(page.requests[0]?.query, { state: 'submitted', limit: '20', next: '40' });
+
+  // Every page is of the same state, and --output json answers the rows as the API has them.
+  const rows = [paper(), paper({ token: 'Bq8nT4wZ6c', attempt: 2 })];
+  const all = harness((_, index) => ({ total: 2, count: 1, data: [rows[index]], next: index === 0 ? 1 : null }));
+  const every = await all.run([...list, '--state', 'submitted', '--all', '--output', 'json']);
+  assert.deepEqual(JSON.parse(every.stdout), { count: 2, data: rows });
+  assert.deepEqual(
+    all.requests.map((request) => request.query?.state),
+    ['submitted', 'submitted']
+  );
+  assert.equal(all.requests[1]?.query?.next, '1');
+
+  const refused = harness();
+  const unknown = await refused.run([...list, '--state', 'graded']);
+  assert.equal(unknown.exitCode, 2);
+  assert.match(unknown.stderr, /--state must be one of in_progress, submitted, got "graded"/);
+  const noExam = await refused.run(['exam', 'answer-paper', 'list']);
+  assert.equal(noExam.exitCode, 2);
+  assert.match(noExam.stderr, /--exam is required/);
+  assert.equal(refused.requests.length, 0);
+});
+
+test('answer-paper list shows every column on any terminal, and no score as nothing rather than 0', async () => {
+  const none = { score: null, passed: null, needs_marking: null };
+  const data = [
+    paper({ examinee: { name: 'Ann', number: 'A-1' } }),
+    paper({ examinee: { name: 'Bob', number: 'A-2' }, score: 0, passed: false }),
+    paper({ examinee: { name: 'Cid', number: 'A-3' }, state: 'in_progress', submitted_at: null, attempt: 2, ...none }),
+    paper({ examinee: { name: 'Dee', number: 'A-4' }, score: 30, passed: null, needs_marking: true })
+  ];
+  const client = { request: async <T>() => ({ total: 4, count: 4, data, next: null }) as T };
+  for (const width of [40, 80, 200]) {
+    for (const more of [[], ['--all']]) {
+      const args = ['exam', 'answer-paper', 'list', '--exam', 'Ex4mT7', ...more];
+      const { stdout, exitCode } = await cli(args, { env: ENV, client, width });
+      assert.equal(exitCode, 0);
+      const row = { token: 'Ap3kR7xQ2m', attempt: '1', state: 'submitted', submitted_at: '2026-12-23T10:21:07+08:00' };
+      const rows = cellsOf(stdout);
+      assert.deepEqual(rows, [
+        { ...row, name: 'Ann', number: 'A-1', score: '45.5/60', passed: 'true' },
+        { ...row, name: 'Bob', number: 'A-2', score: '0/60', passed: 'false' },
+        {
+          ...row,
+          name: 'Cid',
+          number: 'A-3',
+          attempt: '2',
+          state: 'in_progress',
+          score: '',
+          passed: '',
+          submitted_at: ''
+        },
+        { ...row, name: 'Dee', number: 'A-4', score: '30/60', passed: '' }
+      ]);
+      assert.deepEqual(Object.keys(rows[0] ?? {}), [
+        'token',
+        'name',
+        'number',
+        'attempt',
+        'state',
+        'score',
+        'passed',
+        'submitted_at'
+      ]);
+    }
+  }
+});
+
+test('answer-paper get shows each question with its answer, the correct one and the score', async () => {
+  const choices = [
+    { key: 'A', text: '每月' },
+    { key: 'B', text: '每年' }
+  ];
+  const of = (type: string, over: Record<string, unknown>) => ({
+    question_id: ID,
+    type,
+    label: type,
+    max_score: 2,
+    ...over
+  });
+  const long = '很长的题干'.repeat(40);
+  const plain = [
+    of('true_or_false', { label: long, correct_answer: false, answer: false, score: 2 }),
+    of('fill_in_blank', { correct_answer: [['119', '一一九'], ['120']], answer: ['119', '12'], score: 1 }),
+    of('short_answer', { correct_answer: null, answer: null, score: null })
+  ];
+  const picked = [
+    of('single_choice', { choices, correct_answer: 'A', answer: 'B', score: 0 }),
+    of('multiple_choice', { choices, correct_answer: ['A', 'B'], answer: null, score: 0 })
+  ];
+
+  const mixed = harness(() => paper({ answers: [...picked, ...plain] }));
+  const { stdout, exitCode, stderr } = await mixed.run(['exam', 'answer-paper', 'get', 'Ap3kR7xQ2m']);
+  assert.equal(exitCode, 0, stderr);
+  assert.equal(mixed.requests[0]?.path, '/api/v1/exam/answer_papers/Ap3kR7xQ2m');
+  // Choices are what the answers, their keys, refer to, so the questions come one by one.
+  assert.match(stdout, /^ {4}A {4}每月$/m);
+  assert.match(stdout, /^ {2}correct_answer: A\n {2}answer: B\n/m);
+  assert.match(stdout, /^ {2}correct_answer: A, B\n {2}answer: \n/m);
+  assert.match(stdout, /^ {2}correct_answer: false\n {2}answer: false\n/m);
+  assert.match(stdout, /^ {2}correct_answer: 119 \/ 一一九, 120\n {2}answer: 119, 12\n/m);
+  assert.equal(stdout.match(/^ {2}score: 0$/gm)?.length, 2);
+  assert.match(stdout, /^ {2}score: ?$/m);
+
+  // With no choices in the paper it is a table, which a long question does not push the answers out of.
+  const client = { request: async <T>() => paper({ answers: plain }) as T };
+  const table = await cli(['exam', 'answer-paper', 'get', 'Ap3kR7xQ2m'], { env: ENV, client, width: 80 });
+  assert.match(table.stdout, /label +type +answer +correct_answer +score +max_score/);
+
+  const json = await mixed.run(['exam', 'answer-paper', 'get', 'Ap3kR7xQ2m', '--output', 'json']);
+  assert.deepEqual(JSON.parse(json.stdout), paper({ answers: [...picked, ...plain] }));
+});
+
+test('an answer paper or an exam that is not there is said so, and exits as not found', async () => {
+  for (const [args, said] of [
+    [['get', 'Ap3kR7xQ2m'], 'Answer paper not found'],
+    [['list', '--exam', 'Ex4mT7'], 'Examination not found']
+  ] as const) {
+    await serving(
+      () => ({ status: 404, body: { error_description: said } }),
+      async (run) => {
+        const text = await run(['exam', 'answer-paper', ...args]);
+        assert.equal(text.exitCode, 4);
+        assert.equal(text.stdout, '');
+        assert.ok(text.stderr.startsWith(`Error: ${said}`), text.stderr);
+        const { error } = JSON.parse((await run(['exam', 'answer-paper', ...args, '--output', 'json'])).stderr);
+        assert.deepEqual([error.kind, error.status], ['not_found', 404]);
+      }
+    );
+  }
+});

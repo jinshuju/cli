@@ -5,7 +5,7 @@ import { checkList } from '../preflight.js';
 import { progress } from '../progress.js';
 import { call, choices, targetSchema } from '../spec.js';
 import { isRecord } from '../values.js';
-import { LISTING, YES_OPTION, confirmed, given, paging, payload, requiredOption } from './shared.js';
+import { LISTING, YES_OPTION, confirmed, given, paging, payload, requiredOption, rowsForReading } from './shared.js';
 import type { Command, CommandInput } from './types.js';
 
 /** Shown under `jinshuju exam`: the order the commands go in, which their names do not say. */
@@ -14,6 +14,7 @@ export const EXAM_NOTE = [
   '  1. `exam bank create <name>` makes an empty question bank and answers its token.',
   '  2. `exam question add --bank <bank> --json @questions.json` fills it, a whole file in one command.',
   '  3. `exam create --json …` makes the exam; the rules of its paper say what is drawn from which bank.',
+  '  4. `exam answer-paper list --exam <exam>` shows who took it and how they scored.',
   'You see and change only your own question banks and exams.'
 ].join('\n');
 
@@ -34,6 +35,12 @@ const BANK_OPTION: OptionSpec = {
   description: 'Question bank token, e.g. aB3dE5'
 };
 
+const ANSWER_PAPER_ARG = {
+  name: 'answer-paper',
+  required: true,
+  description: 'Answer paper token, from `jinshuju exam answer-paper list`'
+};
+
 const DESCRIPTION_OPTION: OptionSpec = {
   name: '--description',
   type: 'string',
@@ -43,6 +50,7 @@ const DESCRIPTION_OPTION: OptionSpec = {
 
 const QUESTION_TYPES = choices('listQuestions', 'type');
 const QUESTION_LEVELS = choices('listQuestions', 'level');
+const ANSWER_PAPER_STATES = choices('listExamAnswerPapers', 'state');
 
 /** One question of each type: what `correct_answer` holds turns on the type, and is best shown. */
 const QUESTIONS_PAYLOAD: readonly string[] = [
@@ -208,6 +216,41 @@ function movedBy(error: HttpError, by: number): HttpError {
   });
   if (description !== undefined) body.error_description = description;
   return new HttpError(reasonsOf(body) ?? error.message, error.status, body);
+}
+
+/** What a row of `answer-paper list` shows, in this order, on a terminal of any width. */
+const ANSWER_PAPER_COLUMNS = ['token', 'name', 'number', 'attempt', 'state', 'score', 'passed', 'submitted_at'];
+
+/**
+ * An answer paper as a person scans it: who, which attempt, and how it went.
+ * The score is out of the total, and stays empty while there is none: 0 is a
+ * score, and so is `false` an answer to whether it passed.
+ */
+function answerPapersForReading(body: unknown): unknown {
+  return rowsForReading(body, (row) => {
+    const examinee = isRecord(row.examinee) ? row.examinee : {};
+    return {
+      token: row.token,
+      name: examinee.name,
+      number: examinee.number,
+      attempt: row.attempt,
+      state: row.state,
+      score: typeof row.score === 'number' ? `${row.score}/${row.total_score}` : row.score,
+      passed: row.passed,
+      submitted_at: row.submitted_at
+    };
+  });
+}
+
+/** One answer paper with each answer on a line: `A, C`, or a blank's accepted answers as `119 / 一一九, 120`. */
+function answerPaperForReading(body: unknown): unknown {
+  if (!isRecord(body) || !Array.isArray(body.answers)) return body;
+  const onOneLine = (value: unknown) =>
+    Array.isArray(value) ? value.map((each) => (Array.isArray(each) ? each.join(' / ') : each)).join(', ') : value;
+  const answers = body.answers.map((item: unknown) =>
+    isRecord(item) ? { ...item, correct_answer: onOneLine(item.correct_answer), answer: onOneLine(item.answer) } : item
+  );
+  return { ...body, answers };
 }
 
 export const EXAM: readonly Command[] = [
@@ -411,5 +454,47 @@ export const EXAM: readonly Command[] = [
       return call('deleteExamination', { path: { token: input.args.exam } });
     },
     examples: ['jinshuju exam delete Ex4mT7 --yes']
+  },
+  {
+    path: ['exam', 'answer-paper', 'list'],
+    summary: 'List the answer papers of an exam: who took it, which attempt, and how they scored',
+    description:
+      'One row per attempt, the most recently started first. The name and number are as the examinee filled ' +
+      'them in. score leaves out short answers, which are not marked. score and passed are empty until the ' +
+      'paper is handed in; passed stays empty when the exam has no pass score or the paper has short answers ' +
+      '(needs_marking under --output json).',
+    options: [
+      { name: '--exam', type: 'string', placeholder: '<exam>', description: 'Exam token, from `jinshuju exam list`' },
+      {
+        name: '--state',
+        type: 'string',
+        choices: ANSWER_PAPER_STATES,
+        placeholder: '<state>',
+        description: `Only answer papers in this state${ANSWER_PAPER_STATES ? `: ${ANSWER_PAPER_STATES.join(', ')}` : ''}`
+      },
+      ...PAGINATION_OPTIONS
+    ],
+    request: (input) =>
+      call('listExamAnswerPapers', {
+        path: { examination_token: requiredOption(input, 'exam') },
+        query: { state: input.options.state as string | undefined, ...paging(input) }
+      }),
+    paginate: LISTING,
+    render: answerPapersForReading,
+    text: { columns: ANSWER_PAPER_COLUMNS },
+    examples: ['jinshuju exam answer-paper list --exam Ex4mT7 --state submitted']
+  },
+  {
+    path: ['exam', 'answer-paper', 'get'],
+    summary: 'Show an answer paper: each question it drew, the answer given, the correct one and the score',
+    description:
+      'The questions are as they were when drawn, whatever has changed in the bank since. answer is empty for a ' +
+      'question left blank, and score for one that is not marked: a short answer, or any before the paper is handed in.',
+    args: [ANSWER_PAPER_ARG],
+    request: (input) => call('getExamAnswerPaper', { path: { token: input.args['answer-paper'] } }),
+    render: answerPaperForReading,
+    // A question's choices are what its answer, a key, refers to; without any, the table keeps what was asked for.
+    text: { essentialLists: ['choices'], columns: ['label', 'type', 'answer', 'correct_answer', 'score', 'max_score'] },
+    examples: ['jinshuju exam answer-paper get Ap3kR7xQ2m']
   }
 ];

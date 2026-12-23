@@ -8797,6 +8797,91 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  "/exam/examinations/{examination_token}/answer_papers":
+    parameters:
+    - name: examination_token
+      in: path
+      required: true
+      description: The examination's `token`
+      schema:
+        type: string
+    get:
+      tags:
+      - Exam
+      summary: List an examination's answer papers
+      operationId: listExamAnswerPapers
+      description: |
+        Who took the examination and how they scored, the most recently started first; one row per attempt.
+        OAuth scope: read_entries
+      parameters:
+      - name: state
+        in: query
+        schema:
+          $ref: '#/components/schemas/ExamAnswerPaperState'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/OffsetNext'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/EntriesSkip'
+      responses:
+        '200':
+          description: Answer paper list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamAnswerPaperListResponse'
+        '400':
+          description: The state or a paging parameter is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The examination does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/answer_papers/{token}":
+    parameters:
+    - name: token
+      in: path
+      required: true
+      description: The answer paper's `token`
+      schema:
+        type: string
+    get:
+      tags:
+      - Exam
+      summary: Show an answer paper
+      operationId: getExamAnswerPaper
+      description: |
+        One attempt with every question it drew, the examinee's answer, the correct one and the score.
+        OAuth scope: read_entries
+      responses:
+        '200':
+          description: The answer paper
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamAnswerPaper'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The answer paper does not exist or its examination is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   "/template_usages":
     post:
       tags:
@@ -12744,6 +12829,7 @@ components:
             type: string
     ExamQuestionInput:
       type: object
+      description: At most 15000 bytes in all, about 5000 Chinese characters
       required:
       - type
       - label
@@ -13085,7 +13171,7 @@ components:
           - string
           - 'null'
           format: date-time
-          description: When every paper is handed in, however much of the time limit is left
+          description: When every paper is handed in, however much of the time limit is left. An earlier time also applies to the papers already started; a later one, or none, does not
         time_limit_minutes:
           type:
           - integer
@@ -13154,6 +13240,153 @@ components:
         paper:
           $ref: '#/components/schemas/ExamPaperInput'
       additionalProperties: false
+    ExamAnswerPaperState:
+      type: string
+      enum:
+      - in_progress
+      - submitted
+    ExamAnswerPaperListResponse:
+      type: object
+      required:
+      - total
+      - count
+      - data
+      - next
+      properties:
+        total:
+          type: integer
+        count:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamAnswerPaperSummary'
+        next:
+          type:
+          - integer
+          - 'null'
+          description: The next page's row offset; null on the last page
+    ExamAnswerPaperSummary:
+      type: object
+      required:
+      - token
+      - examinee
+      - attempt
+      - state
+      - started_at
+      - deadline_at
+      - submitted_at
+      - submitted_by
+      - score
+      - total_score
+      - passed
+      - needs_marking
+      properties:
+        token:
+          type: string
+        examinee:
+          type: object
+          description: As the examinee filled it in; not verified
+          required:
+          - name
+          - number
+          properties:
+            name:
+              type: string
+            number:
+              type: string
+        attempt:
+          type: integer
+          description: Which attempt of this examinee, from 1
+        state:
+          $ref: '#/components/schemas/ExamAnswerPaperState'
+        started_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        submitted_by:
+          type:
+          - string
+          - 'null'
+          enum:
+          - examinee
+          - system
+          -
+          description: "`system` when time ran out"
+        score:
+          type:
+          - number
+          - 'null'
+          description: Without the short answers, which are not marked; null until submitted
+        total_score:
+          type: number
+        passed:
+          type:
+          - boolean
+          - 'null'
+          description: Null until submitted, without a pass score, or while `needs_marking`
+        needs_marking:
+          type:
+          - boolean
+          - 'null'
+          description: Whether the paper has short answers; null until submitted
+    ExamAnswerPaper:
+      allOf:
+      - $ref: '#/components/schemas/ExamAnswerPaperSummary'
+      - type: object
+        required:
+        - answers
+        properties:
+          answers:
+            type: array
+            items:
+              $ref: '#/components/schemas/ExamAnswer'
+    ExamAnswer:
+      type: object
+      description: The question as it was when drawn, and its answer
+      required:
+      - question_id
+      - type
+      - label
+      - correct_answer
+      - answer
+      - max_score
+      - score
+      properties:
+        question_id:
+          type: string
+        type:
+          $ref: '#/components/schemas/ExamQuestionType'
+        label:
+          type: string
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamChoice'
+        correct_answer:
+          $ref: '#/components/schemas/ExamCorrectAnswer'
+        answer:
+          type:
+          - string
+          - boolean
+          - array
+          - 'null'
+          description: Written as `correct_answer` is, with one string per blank for fill_in_blank; null when left blank
+        max_score:
+          type: number
+        score:
+          type:
+          - number
+          - 'null'
     ExamError:
       allOf:
       - $ref: '#/components/schemas/Error'

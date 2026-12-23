@@ -71,15 +71,17 @@ function listOf(value: unknown, listKey?: string): unknown[] | undefined {
 
 /**
  * What a command knows about the shape of its answer that no renderer could
- * read off the payload: which key holds the listing when it is not `data`, and
- * which lists inside a row are the answer rather than detail.
+ * read off the payload: which key holds the listing when it is not `data`,
+ * which lists inside a row are the answer rather than detail, and which columns
+ * a row is not shown without, however narrow the terminal, in the order given.
  */
 export type TextHints = {
   readonly list?: string;
   readonly essentialLists?: readonly string[];
+  readonly columns?: readonly string[];
 };
 
-type Layout = { width: number; list: string; essentialLists: readonly string[] };
+type Layout = { width: number; list: string; essentialLists: readonly string[]; columns: readonly string[] };
 
 /** The payload in the format asked for. */
 export function format(value: unknown, output: OutputFormat, width: number, hints: TextHints = {}): string {
@@ -89,7 +91,8 @@ export function format(value: unknown, output: OutputFormat, width: number, hint
 }
 
 export function text(value: unknown, width: number, hints: TextHints = {}): string {
-  return render(value, { width, list: hints.list ?? 'data', essentialLists: hints.essentialLists ?? [] });
+  const { list = 'data', essentialLists = [], columns = [] } = hints;
+  return render(value, { width, list, essentialLists, columns });
 }
 
 function render(value: unknown, layout: Layout): string {
@@ -157,7 +160,9 @@ function renderList(values: unknown[], layout: Layout): string {
   }
 
   const heading = (column: string): string => headings.get(column) ?? column;
-  const candidates = candidateColumns(rows);
+  const present = candidateColumns(rows);
+  const kept = layout.columns.filter((column) => present.includes(column));
+  const candidates = [...new Set([...kept, ...present])];
   if (candidates.length === 0) return rows.map((row) => json(row)).join('\n');
 
   const columns: string[] = [];
@@ -170,8 +175,8 @@ function renderList(values: unknown[], layout: Layout): string {
     );
     const next = used + (columns.length === 0 ? 0 : 2) + columnWidth;
     // The first column goes in whatever it costs: a table of nothing is worse
-    // than a table too wide.
-    if (columns.length > 0 && next > layout.width) break;
+    // than a table too wide. So does one the command will not do without.
+    if (columns.length > 0 && next > layout.width && !kept.includes(column)) break;
     columns.push(column);
     widths.push(columnWidth);
     used = next;

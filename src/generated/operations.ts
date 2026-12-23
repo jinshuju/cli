@@ -107,6 +107,7 @@ export type OperationId =
   | 'getEntryStateFlow'
   | 'getEntryStats'
   | 'getEvaluationSetting'
+  | 'getExamAnswerPaper'
   | 'getExamination'
   | 'getFieldType'
   | 'getFillFormPage'
@@ -151,6 +152,7 @@ export type OperationId =
   | 'listEntries'
   | 'listEntryAuditTrails'
   | 'listEntryComments'
+  | 'listExamAnswerPapers'
   | 'listExaminations'
   | 'listExtendedAttributes'
   | 'listFieldRules'
@@ -1241,6 +1243,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/forms/{form_token}/evaluation_setting',
     parameters: [{ name: 'form_token', in: 'path', required: true, schema: { type: 'string' } }]
   },
+  getExamAnswerPaper: {
+    method: 'GET',
+    path: '/exam/answer_papers/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
+  },
   getExamination: {
     method: 'GET',
     path: '/exam/examinations/{token}',
@@ -1566,6 +1573,18 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [
       { name: 'form_token', in: 'path', required: true, schema: { type: 'string' } },
       { name: 'serial_number', in: 'path', required: true, schema: { type: 'integer' } }
+    ]
+  },
+  listExamAnswerPapers: {
+    method: 'GET',
+    path: '/exam/examinations/{examination_token}/answer_papers',
+    parameters: [
+      { name: 'examination_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'state', in: 'query', schema: { $ref: 'ExamAnswerPaperState' } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
     ]
   },
   listExaminations: {
@@ -4261,6 +4280,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     additionalProperties: false
   },
+  ExamAnswerPaperState: { type: 'string', enum: ['in_progress', 'submitted'] },
   ExamChoice: {
     type: 'object',
     required: ['key', 'text'],

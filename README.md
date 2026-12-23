@@ -390,6 +390,8 @@ jinshuju exam question list --bank aB3dE5 --type single_choice --level easy --ta
 jinshuju exam create --json '{"name":"安全考试","time_limit_minutes":30,"result_visibility":"score","paper":{"rules":[{"type":"random","question_bank":"aB3dE5","question_type":"single_choice","count":20,"score":2}]}}'
 jinshuju exam get Ex4mT7                                # its rules, and how many questions each can draw from
 jinshuju exam edit Ex4mT7 --json '{"time_limit_minutes":45}'
+jinshuju exam answer-paper list --exam Ex4mT7 --state submitted   # who took it, and how they scored
+jinshuju exam answer-paper get Ap3kR7xQ2m               # each question, the answer given and the correct one
 ```
 
 `exam question add` takes a list of questions, or `{"questions": [...]}`, of any
@@ -399,6 +401,10 @@ is added whole or not at all. When the API refuses one, the ones after it are
 not sent, and the error says how many questions went in before it and names each
 wrong one by its position in the whole file, from 1. Adding a question twice
 keeps both, so go on from where it stopped rather than from the top.
+
+An answer paper's score leaves out short answers, which are not marked. Its
+`score` and `passed` are empty, not 0 or false, until it is handed in, and
+`passed` stays so when the exam has no pass score or the paper has short answers.
 
 ## Routines (自动任务)
 
