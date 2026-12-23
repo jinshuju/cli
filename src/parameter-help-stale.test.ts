@@ -28,7 +28,7 @@ test('a key not in the bundled copy, the API out of reach, may have been added s
   for (const said of await missing(tempConfig(), { fetch: DOWN })) {
     assert.match(
       said,
-      /looked up in the bundled copy from \d{4}-\d{2}-\d{2}, because the API's openapi\.yaml was unreachable; the key may have been added since\./
+      /looked up in the bundled copy from \d{4}-\d{2}-\d{2}, because the API's openapi\.json was unreachable; the key may have been added since\./
     );
   }
 });
@@ -46,7 +46,7 @@ test('a key not in the spec the API serves, or a cache of it in its time, is jus
   for (const said of await missing(config, { fetch: DOWN, now: () => at })) {
     assert.match(
       said,
-      /looked up in a cached copy last checked 2026-12-22 03:10 UTC, because the API's openapi\.yaml was unreachable; the key may have been added since\./
+      /looked up in a cached copy last checked 2026-12-22 03:10 UTC, because the API's openapi\.json was unreachable; the key may have been added since\./
     );
   }
 });

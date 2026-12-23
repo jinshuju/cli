@@ -8,7 +8,7 @@ import { isRecord } from './values.js';
 import { VERSION } from './version.js';
 
 /**
- * The openapi.yaml the API serves right now, for parameter help and nothing
+ * The openapi.json the API serves right now, for parameter help and nothing
  * else: requests are still checked against the generated table this CLI
  * shipped with (src/generated/operations.ts).
  *
@@ -18,12 +18,11 @@ import { VERSION } from './version.js';
  * it is a request all the same, so it is made at most once in five minutes,
  * and not again within a minute of one that failed.
  *
- * This is its own request path, not the client's: the client wants JSON,
- * retries, refreshes an OAuth session and turns a 304 into an error, and none
+ * This is its own request path, not the client's: the client retries, refreshes an OAuth session and turns a 304 into an error, and none
  * of that is right for a document that help can always do without.
  */
 
-/** An OpenAPI document as parsed: nothing about it is trusted beyond being an object with paths. */
+/** An OpenAPI document as parsed: nothing about it is trusted beyond saying it is one and having paths. */
 export type OpenApiDocument = Record<string, unknown> & { paths: Record<string, unknown> };
 
 export type SpecSource = 'live' | 'cache' | `bundled@${string}`;
@@ -54,9 +53,10 @@ export const MAX_BYTES = 10 * 1024 * 1024;
 /**
  * The shape of the file in cache/. A CLI that finds a format it does not know
  * (a newer CLI wrote it, or an older one) treats it as no cache, and writes its
- * own over it. 1 kept the document and what was known about it in two files.
+ * own over it. 1 kept the document and what was known about it in two files; 2
+ * was openapi.yaml's (0.40.0), whose ETag says nothing about openapi.json.
  */
-export const CACHE_FORMAT = 2;
+export const CACHE_FORMAT = 3;
 
 /** One origin's spec and the last look at it, in one file. */
 interface CacheEntry {
@@ -92,7 +92,7 @@ export async function loadSpec(options: SpecLiveOptions): Promise<LoadedSpec> {
       writeEntry(file, { format: CACHE_FORMAT, origin, etag: entry?.etag, checked_at: at, document: cached });
       return { document: cached, source: 'live' };
     }
-    const document = await parseDocument(answer.text);
+    const document = parseDocument(answer.text);
     writeEntry(file, { format: CACHE_FORMAT, origin, etag: answer.etag, checked_at: at, document });
     return { document, source: 'live' };
   } catch {
@@ -122,7 +122,7 @@ function originOf(host: string): string | undefined {
 }
 
 export function specUrl(host: string): string {
-  return `${host.replace(/\/+$/, '')}/api/v1/openapi.yaml`;
+  return `${host.replace(/\/+$/, '')}/api/v1/openapi.json`;
 }
 
 interface Answer {
@@ -133,7 +133,7 @@ interface Answer {
 
 async function fetchSpec(options: SpecLiveOptions, etag: string | undefined): Promise<Answer> {
   const headers: Record<string, string> = {
-    Accept: 'application/yaml, text/yaml, */*',
+    Accept: 'application/json',
     'User-Agent': `jinshuju-cli/${VERSION} node/${process.versions.node}`
   };
   if (etag) headers['If-None-Match'] = etag;
@@ -149,11 +149,9 @@ async function fetchSpec(options: SpecLiveOptions, etag: string | undefined): Pr
   }
   if (response.status !== 200) {
     await response.body?.cancel();
-    throw new Error(`GET openapi.yaml answered ${response.status}`);
+    throw new Error(`GET openapi.json answered ${response.status}`);
   }
-  const text = await readCapped(response);
-  if (!text.startsWith('openapi:')) throw new Error('not an OpenAPI document');
-  return { status: 200, text, etag: response.headers.get('etag') ?? undefined };
+  return { status: 200, text: await readCapped(response), etag: response.headers.get('etag') ?? undefined };
 }
 
 /** The body as text, given up on past MAX_BYTES as read: decompressed bytes, not what the wire said. */
@@ -168,32 +166,21 @@ async function readCapped(response: Response): Promise<string> {
     size += value.byteLength;
     if (size > MAX_BYTES) {
       await reader.cancel();
-      throw new Error(`openapi.yaml is over ${MAX_BYTES} bytes`);
+      throw new Error(`openapi.json is over ${MAX_BYTES} bytes`);
     }
     chunks.push(value);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
 
-interface YamlModule {
-  parse(text: string, options: Record<string, unknown>): unknown;
-}
-
-/**
- * The yaml package's browser build, copied into dist/vendor at build time, so
- * the CLI still installs with no dependency. No aliases (a billion-laughs
- * document stops at the first), and the core schema, so nothing turns into a
- * type JSON does not have.
- */
-async function parseDocument(text: string): Promise<OpenApiDocument> {
-  const yaml = (await import(new URL('./vendor/yaml/index.js', import.meta.url).href)) as YamlModule;
-  const document = yaml.parse(text, { maxAliasCount: 0, schema: 'core' });
-  if (!isDocument(document)) throw new Error('openapi.yaml did not parse into an OpenAPI document');
+function parseDocument(text: string): OpenApiDocument {
+  const document = JSON.parse(text) as unknown;
+  if (!isDocument(document)) throw new Error('openapi.json is not an OpenAPI document');
   return document;
 }
 
 function isDocument(value: unknown): value is OpenApiDocument {
-  return isRecord(value) && Object.hasOwn(value, 'paths') && isRecord(value.paths);
+  return isRecord(value) && typeof value.openapi === 'string' && Object.hasOwn(value, 'paths') && isRecord(value.paths);
 }
 
 // --- the cache ----------------------------------------------------------------

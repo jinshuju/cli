@@ -13,7 +13,7 @@ import { render } from './render.js';
 
 /**
  * `jinshuju form edit --help setting.fill_frequency`: one key of a command's
- * payload, described from the openapi.yaml the API serves. The only help that
+ * payload, described from the openapi.json the API serves. The only help that
  * goes to the network; the command help and the root help never do.
  */
 

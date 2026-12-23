@@ -116,7 +116,7 @@ export function commandHelp(command: Command, style: Style = PLAIN): string {
  * The payload section: the top-level keys, read off the generated table so no
  * list here falls behind the API, then the command's own example, then how to
  * ask about one key. What each key means is goldendata's to say, and
- * `--help <key>` reads it from the openapi.yaml the API serves.
+ * `--help <key>` reads it from the openapi.json the API serves.
  */
 function payloadLines(command: Command): string[] {
   const body = command.body;
@@ -131,7 +131,7 @@ function payloadLines(command: Command): string[] {
   if (command.payload?.length) lines.push(...(lines.length > 0 ? [''] : []), ...command.payload);
   lines.push(
     ...(lines.length > 0 ? [''] : []),
-    `\`${label} --help <key>\` describes one key, from the API's openapi.yaml; \`--help .\` the payload as a whole.`
+    `\`${label} --help <key>\` describes one key, from the API's openapi.json; \`--help .\` the payload as a whole.`
   );
   return lines;
 }

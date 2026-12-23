@@ -37,7 +37,10 @@ test('the cache is one file: its format, origin, ETag, when it was checked, and 
 });
 
 for (const [what, spoil] of [
-  ['a file of a format this CLI does not know', (file: string) => rewrite(file, (value) => (value.format = 3))],
+  [
+    'a file of a format this CLI does not know',
+    (file: string) => rewrite(file, (value) => (value.format = CACHE_FORMAT + 1))
+  ],
   [
     'a file as the two-file cache wrote its document',
     (file: string) =>
@@ -64,6 +67,31 @@ for (const [what, spoil] of [
     assert.equal(JSON.parse(readFileSync(cacheFile(dir), 'utf8')).format, CACHE_FORMAT);
   });
 }
+
+test('what 0.40.0 cached from openapi.yaml is no cache: its ETag is not sent, and it answers for nothing', async () => {
+  for (const [answer, source] of [
+    [ok(), /^live$/],
+    [new Response('', { status: 404 }), /^bundled@/]
+  ] as const) {
+    const dir = tempDir();
+    const time = clock();
+    const host = 'https://a.example';
+    await loadSpec({ host, configDir: dir, fetch: fakeFetch(ok()).fn, now: time.now });
+    // The same file name, as 0.40.0 left it a moment ago: current, and of format 2.
+    rewrite(cacheFile(dir), (value) => {
+      Object.assign(value, { format: 2, etag: 'W/"yaml"', document: { openapi: '3.1.0', paths: { '/old': {} } } });
+    });
+    const fetch = fakeFetch(answer);
+    const spec = await loadSpec({ host, configDir: dir, fetch: fetch.fn, now: time.now });
+    assert.match(spec.source, source);
+    assert.equal(spec.document.paths['/old'], undefined);
+    assert.equal(fetch.calls.length, 1);
+    assert.equal(headerOf(fetch.calls[0], 'If-None-Match'), undefined);
+    const entry = JSON.parse(readFileSync(cacheFile(dir), 'utf8'));
+    assert.equal(entry.format, CACHE_FORMAT);
+    assert.notEqual(entry.etag, 'W/"yaml"');
+  }
+});
 
 test('a cache past its time that could not be checked again says when it last was; a current one does not', async () => {
   const dir = tempDir();

@@ -29,7 +29,7 @@ export type CliRuntime = {
    */
   terminal?: { stdout?: Style; stderr?: Style };
   /**
-   * How `--help <key>` asks the API for its openapi.yaml, and what time it is,
+   * How `--help <key>` asks the API for its openapi.json, and what time it is,
    * for tests: the one request help makes, and the windows it is not repeated in.
    */
   fetch?: typeof fetch;

@@ -70,9 +70,7 @@ jobs:
           test -x "${prefix}/bin/jinshuju"
           test -x "${prefix}/bin/jsj"
           test -f "${prefix}/lib/node_modules/@jinshuju/cli/dist/cli-bin.js"
-          # What --help <key> reads: the yaml parser copied in at build time,
-          # and the spec as JSON for when the API cannot be asked.
-          test -f "${prefix}/lib/node_modules/@jinshuju/cli/dist/vendor/yaml/index.js"
+          # What --help <key> reads when the API cannot be asked.
           test -f "${prefix}/lib/node_modules/@jinshuju/cli/dist/spec/openapi.json"
 
           "${prefix}/bin/jinshuju" --help
