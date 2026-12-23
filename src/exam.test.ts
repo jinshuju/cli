@@ -260,6 +260,11 @@ test('a first batch refused says nothing went in, and one with no answer that it
       );
       assert.match(stderr, /^ {2}第 2 题：label 不能为空$/m);
       assert.doesNotMatch(stderr, /add only/);
+      const one = await run(add(questions(1)));
+      assert.match(
+        one.stderr,
+        /^Error: 0 of 1 questions were added to question bank aB3dE5\. Question 1 was refused\.$/m
+      );
     }
   );
 

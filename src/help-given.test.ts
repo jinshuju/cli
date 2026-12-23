@@ -44,6 +44,7 @@ const NEEDS: Record<string, { flags?: readonly string[]; json?: string }> = {
   'table create': { json: '{"name":"x","fields":[{"type":"TextArea","label":"y"}]}' },
   'data-enhancement create': { json: '{"type":"company","trigger_field_api_code":"field_1","outputs":["tax_number"]}' },
   'notification create': { flags: ['--approach', 'SMS'] },
+  'exam question add': { flags: ['--bank', 'aB3dE5'], json: '[{"x_other":1}]' },
   'form wheel-fortune edit': { json: '{"prizes":[{"title":"一等奖"}]}' },
   'form quickpay edit': { json: '{"deliverables":[{"name":"一等奖"}]}' }
 };
@@ -53,8 +54,7 @@ const UNMARKED: Record<string, string> = {
   'field check': 'its arguments are items of their own, beside the ones in --json',
   'field preview-convert': 'its arguments are items of their own, beside the ones in --json',
   'entry create': '--attach names the field it fills, any api_code',
-  'entry update': '--attach names the field it fills, any api_code',
-  'exam question add': 'its JSON is a list of questions, and --bank goes in the path'
+  'entry update': '--attach names the field it fills, any api_code'
 };
 
 /** The paths of the values in a payload, as --help writes them: `prizes[].prize_image_id`. */
@@ -125,11 +125,12 @@ test('the keys help marks as given are the ones an argument or a flag puts in th
     if (!command.body || Object.hasOwn(UNMARKED, name)) continue;
     const container = new Set(CONTAINER_OPTIONS.map((option) => option.name));
     const flags = (command.options ?? []).filter((option) => !['--json', '--batch', '--yes'].includes(option.name));
-    const json = NEEDS[name]?.json ?? '{"x_other":1}';
+    const json: unknown = JSON.parse(NEEDS[name]?.json ?? '{"x_other":1}');
     for (const { when, target } of command.body.cases) {
       if (when?.includes('--batch') || when?.includes('--replace')) continue;
       const line = when?.includes('--table') ? ['--table', 'Vn4xR8'] : [];
-      const own = new Set(pathsIn(JSON.parse(json)));
+      // Of a list, the first item: `sentTo` reads the one a target ending in [] is about.
+      const own = new Set(pathsIn(Array.isArray(json) ? json[0] : json));
       const byWhat = new Map<string, Set<string>>();
       const note = (path: string, what: string) => byWhat.set(path, (byWhat.get(path) ?? new Set()).add(what));
       const plain = await pathsSent(command, target, line);

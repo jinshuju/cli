@@ -142,7 +142,7 @@ function stoppedAt(error: unknown, stop: Stop): unknown {
       `Check questions_count in \`jinshuju exam bank get ${bank}\` before adding more: one sent twice is added twice.`
     );
   } else {
-    lines[0] += ` ${batch} ${end - start === 1 ? 'was' : 'were'} refused as a whole, and none of them went in.${unsent}`;
+    lines[0] += ` ${batch} ${end - start === 1 ? 'was refused.' : 'were refused as a whole, and none of them went in.'}${unsent}`;
     if (added > 0) {
       lines.push(`Next time add only ${span(start, total).toLowerCase()}: one sent twice is added twice.`);
     }
@@ -269,6 +269,9 @@ export const EXAM: readonly Command[] = [
   {
     path: ['exam', 'question', 'list'],
     summary: 'List the questions of a bank with their answers, in the order they were added',
+    description:
+      'List the questions of a bank with their answers, in the order they were added. The choices of a question ' +
+      'are under --output json; a table row has no room for them.',
     options: [
       BANK_OPTION,
       {
