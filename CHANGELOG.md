@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.40.0](https://github.com/jinshuju/cli/compare/v0.39.0...v0.40.0) (2026-12-23)
+
+
+### Features
+
+* describe one key of a command's payload with --help &lt;key&gt;, from the API's openapi.yaml ([944d198](https://github.com/jinshuju/cli/commit/944d198e1b20c07a4e44b492e0bf40fd30964446))
+
+
+### Fixes
+
+* exit once the output is flushed, not when a dropped connection times out ([a9480d8](https://github.com/jinshuju/cli/commit/a9480d889abfc32ce28129fcbb8bb1f9604451a7))
+
 ## [0.39.0](https://github.com/jinshuju/cli/compare/v0.38.0...v0.39.0) (2026-12-22)
 
 
