@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.41.0](https://github.com/jinshuju/cli/compare/v0.40.0...v0.41.0) (2026-12-24)
+
+
+### Features
+
+* follow openapi.yaml changes to createOpensearchQuery ([a6a5393](https://github.com/jinshuju/cli/commit/a6a5393efa827fed6a36ca2bfa568a20c8f6e16a))
+* read --help &lt;key&gt; from the API's openapi.json, and ship no yaml parser ([a64c1a1](https://github.com/jinshuju/cli/commit/a64c1a128a7c293e04298082dc1f860ccd80d649))
+
+
+### Fixes
+
+* stop paging once nobody reads what --all --output jsonl writes ([e92c4d9](https://github.com/jinshuju/cli/commit/e92c4d97290cf9c22b9197ed791270a0c64e597a))
+
 ## [0.40.0](https://github.com/jinshuju/cli/compare/v0.39.0...v0.40.0) (2026-12-23)
 
 
