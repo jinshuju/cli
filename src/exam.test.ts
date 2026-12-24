@@ -79,6 +79,14 @@ const add = (value: unknown, ...more: string[]) => [
 
 const ID = '6729f1c2a1b2c3d4e5f60718';
 
+const EXERCISE = {
+  name: '每日消防练习',
+  question_banks: ['aB3dE5'],
+  questions_per_set: 10,
+  sets_per_day: 1,
+  question_order: 'sequential'
+};
+
 test('each exam command sends the one request it is', async () => {
   const rules = [{ type: 'random', question_bank: 'aB3dE5', count: 20, score: 2 }];
   const sent: [string[], string, string, unknown?][] = [
@@ -110,7 +118,17 @@ test('each exam command sends the one request it is', async () => {
       { name: '安全考试', paper: { rules } }
     ],
     [['edit', 'Ex4mT7', '--json', '{"pass_score":null}'], 'PATCH', '/examinations/Ex4mT7', { pass_score: null }],
-    [['delete', 'Ex4mT7', '--yes'], 'DELETE', '/examinations/Ex4mT7']
+    [['delete', 'Ex4mT7', '--yes'], 'DELETE', '/examinations/Ex4mT7'],
+    [['exercise', 'list'], 'GET', '/exercises'],
+    [['exercise', 'get', 'Lx5vB8'], 'GET', '/exercises/Lx5vB8'],
+    [['exercise', 'create', '--json', JSON.stringify(EXERCISE)], 'POST', '/exercises', EXERCISE],
+    [
+      ['exercise', 'edit', 'Lx5vB8', '--json', '{"question_banks":["aB3dE5","cD4fG6"],"sets_per_day":null}'],
+      'PATCH',
+      '/exercises/Lx5vB8',
+      { question_banks: ['aB3dE5', 'cD4fG6'], sets_per_day: null }
+    ],
+    [['exercise', 'delete', 'Lx5vB8', '--yes'], 'DELETE', '/exercises/Lx5vB8']
   ];
   for (const [args, method, path, body] of sent) {
     const h = harness();
@@ -123,11 +141,12 @@ test('each exam command sends the one request it is', async () => {
   }
 });
 
-test('the three listings page as the others do, and questions narrow by type, level and tag', async () => {
+test('the listings page as the others do, and questions narrow by type, level and tag', async () => {
   for (const args of [
     ['exam', 'bank', 'list'],
     ['exam', 'question', 'list', '--bank', 'aB3dE5'],
-    ['exam', 'list']
+    ['exam', 'list'],
+    ['exam', 'exercise', 'list']
   ]) {
     const page = harness();
     assert.equal((await page.run([...args, '--limit', '20', '--next', '40'])).exitCode, 0);
@@ -429,7 +448,8 @@ test('nothing is deleted without --yes', async () => {
   for (const [args, what] of [
     [['bank', 'delete', 'aB3dE5'], /Deleting question bank aB3dE5 and its questions is permanent; pass --yes/],
     [['question', 'delete', ID], new RegExp(`Deleting question ${ID} is permanent; pass --yes`)],
-    [['delete', 'Ex4mT7'], /Deleting exam Ex4mT7 is permanent; pass --yes/]
+    [['delete', 'Ex4mT7'], /Deleting exam Ex4mT7 is permanent; pass --yes/],
+    [['exercise', 'delete', 'Lx5vB8'], /Deleting exercise Lx5vB8 is permanent; pass --yes/]
   ] as const) {
     const h = harness();
     const result = await h.run(['exam', ...args]);
@@ -526,9 +546,6 @@ test('answer-paper list narrows by state and pages as the other listings do', as
   const unknown = await refused.run([...list, '--state', 'graded']);
   assert.equal(unknown.exitCode, 2);
   assert.match(unknown.stderr, /--state must be one of in_progress, submitted, got "graded"/);
-  const noExam = await refused.run(['exam', 'answer-paper', 'list']);
-  assert.equal(noExam.exitCode, 2);
-  assert.match(noExam.stderr, /--exam is required/);
   assert.equal(refused.requests.length, 0);
 });
 
@@ -625,7 +642,8 @@ test('answer-paper get shows each question with its answer, the correct one and 
 test('an answer paper or an exam that is not there is said so, and exits as not found', async () => {
   for (const [args, said] of [
     [['get', 'Ap3kR7xQ2m'], 'Answer paper not found'],
-    [['list', '--exam', 'Ex4mT7'], 'Examination not found']
+    [['list', '--exam', 'Ex4mT7'], 'Examination not found'],
+    [['list', '--exercise', 'Lx5vB8'], 'Exercise not found']
   ] as const) {
     await serving(
       () => ({ status: 404, body: { error_description: said } }),
@@ -638,5 +656,94 @@ test('an answer paper or an exam that is not there is said so, and exits as not 
         assert.deepEqual([error.kind, error.status], ['not_found', 404]);
       }
     );
+  }
+});
+
+test('an exercise is held to the bundled spec before it is sent', async () => {
+  const h = harness();
+  for (const [args, said] of [
+    [['create', '--json', '{"name":"x","questions_per_set":10}'], /\/question_banks: is required/],
+    [
+      ['create', '--json', JSON.stringify({ ...EXERCISE, question_banks: 'aB3dE5' })],
+      /\/question_banks: must be array, got "aB3dE5"/
+    ],
+    [['edit', 'Lx5vB8', '--json', '{"questions_per_set":null}'], /\/questions_per_set: /],
+    [['create'], /--json <json\|@file\|-> is required/]
+  ] as const) {
+    const result = await h.run(['exam', 'exercise', ...args]);
+    assert.equal(result.exitCode, 2, args.join(' '));
+    assert.match(result.stderr, said);
+  }
+  assert.equal(h.requests.length, 0);
+});
+
+test('answer-paper list takes --exam or --exercise, one of them and only one', async () => {
+  const h = harness();
+  const list = ['exam', 'answer-paper', 'list'];
+  for (const [args, said] of [
+    [[], 'one of --exam <exam> or --exercise <exercise> is required'],
+    [['--state', 'submitted'], 'one of --exam <exam> or --exercise <exercise> is required'],
+    [['--exam', 'Ex4mT7', '--exercise', 'Lx5vB8'], '--exam and --exercise are mutually exclusive']
+  ] as const) {
+    const result = await h.run([...list, ...args]);
+    assert.equal(result.exitCode, 2);
+    assert.equal(result.stderr, `Error: ${said}\n`);
+    const { error } = JSON.parse((await h.run([...list, ...args, '--output', 'json'])).stderr);
+    assert.equal(error.kind, 'usage');
+  }
+  assert.equal(h.requests.length, 0);
+});
+
+test('answer-paper list --exercise pages and narrows by state, and adds the day, the round and the retry', async () => {
+  const list = ['exam', 'answer-paper', 'list', '--exercise', 'Lx5vB8'];
+  const page = harness();
+  assert.equal((await page.run([...list, '--state', 'submitted', '--limit', '20', '--next', '40'])).exitCode, 0);
+  assert.equal(page.requests[0]?.path, '/api/v1/exam/exercises/Lx5vB8/answer_papers');
+  assert.deepEqual(page.requests[0]?.query, { state: 'submitted', limit: '20', next: '40' });
+
+  const set = (over: Record<string, unknown>) =>
+    paper({ examinee: { name: 'Ann', number: 'A-1' }, deadline_at: null, passed: null, total_score: 10, ...over });
+  const rows = [
+    set({ attempt: 12, score: 8, practised_on: '2026-12-24', round: 2, wrong_only: false }),
+    set({ attempt: 11, score: 0, practised_on: '2026-12-23', round: 1, wrong_only: true })
+  ];
+  const all = harness((_, index) => ({ total: 2, count: 1, data: [rows[index]], next: index === 0 ? 1 : null }));
+  const json = await all.run([...list, '--state', 'submitted', '--all', '--output', 'json']);
+  assert.deepEqual(JSON.parse(json.stdout), { count: 2, data: rows });
+  assert.deepEqual(
+    all.requests.map(({ path, query }) => [path, query?.state, query?.next]),
+    [
+      ['/api/v1/exam/exercises/Lx5vB8/answer_papers', 'submitted', undefined],
+      ['/api/v1/exam/exercises/Lx5vB8/answer_papers', 'submitted', '1']
+    ]
+  );
+
+  const client = { request: async <T>() => ({ total: 2, count: 2, data: rows, next: null }) as T };
+  const shared = { token: 'Ap3kR7xQ2m', name: 'Ann', number: 'A-1', state: 'submitted', passed: '' };
+  for (const width of [40, 120, 200]) {
+    const { stdout } = await cli(list, { env: ENV, client, width });
+    const cells = cellsOf(stdout);
+    const submitted_at = '2026-12-23T10:21:07+08:00';
+    assert.deepEqual(cells, [
+      {
+        ...shared,
+        attempt: '12',
+        score: '8/10',
+        submitted_at,
+        practised_on: '2026-12-24',
+        round: '2',
+        wrong_only: 'false'
+      },
+      {
+        ...shared,
+        attempt: '11',
+        score: '0/10',
+        submitted_at,
+        practised_on: '2026-12-23',
+        round: '1',
+        wrong_only: 'true'
+      }
+    ]);
+    assert.deepEqual(Object.keys(cells[0] ?? {}).slice(-4), ['submitted_at', 'practised_on', 'round', 'wrong_only']);
   }
 });

@@ -15,7 +15,10 @@ export const EXAM_NOTE = [
   '  2. `exam question add --bank <bank> --json @questions.json` fills it, a whole file in one command.',
   '  3. `exam create --json …` makes the exam; the rules of its paper say what is drawn from which bank.',
   '  4. `exam answer-paper list --exam <exam>` shows who took it and how they scored.',
-  'You see and change only your own question banks and exams.'
+  'An exercise (练习册) has people practise the questions of banks day by day, instead of 3 and 4:',
+  '  `exam exercise create --json …` makes one from banks that hold questions already, and',
+  '  `exam answer-paper list --exercise <exercise>` shows who practised which day.',
+  'You see and change only your own question banks, exams and exercises.'
 ].join('\n');
 
 const BANK_ARG = { name: 'bank', required: true, description: 'Question bank token, e.g. aB3dE5' };
@@ -33,6 +36,12 @@ const BANK_OPTION: OptionSpec = {
   type: 'string',
   placeholder: '<bank>',
   description: 'Question bank token, e.g. aB3dE5'
+};
+
+const EXERCISE_ARG = {
+  name: 'exercise',
+  required: true,
+  description: 'Exercise token, from `jinshuju exam exercise list`'
 };
 
 const ANSWER_PAPER_ARG = {
@@ -78,6 +87,15 @@ const EXAM_PAYLOAD: readonly string[] = [
   '}',
   '',
   'question_bank is a token from `jinshuju exam bank list`; question_ids come from `jinshuju exam question list`.'
+];
+
+const EXERCISE_PAYLOAD: readonly string[] = [
+  '{',
+  '  "name": "每日消防练习", "description": "每天一组，练完为止", "question_banks": ["aB3dE5", "cD4fG6"],',
+  '  "questions_per_set": 10, "sets_per_day": 1, "question_order": "sequential"',
+  '}',
+  '',
+  'question_banks are tokens from `jinshuju exam bank list`, in the order to practise them.'
 ];
 
 /** How many questions one request takes, as openapi.yaml has it. */
@@ -218,8 +236,31 @@ function movedBy(error: HttpError, by: number): HttpError {
   return new HttpError(reasonsOf(body) ?? error.message, error.status, body);
 }
 
+/** What only a set of an exercise has: the day it counts for, the round, and whether it retries wrong answers. */
+const PRACTICE_COLUMNS = ['practised_on', 'round', 'wrong_only'];
+
 /** What a row of `answer-paper list` shows, in this order, on a terminal of any width. */
-const ANSWER_PAPER_COLUMNS = ['token', 'name', 'number', 'attempt', 'state', 'score', 'passed', 'submitted_at'];
+const ANSWER_PAPER_COLUMNS = [
+  'token',
+  'name',
+  'number',
+  'attempt',
+  'state',
+  'score',
+  'passed',
+  'submitted_at',
+  ...PRACTICE_COLUMNS
+];
+
+/** The listing to ask for: the answer papers of an exam or of an exercise, whichever is named. */
+function answerPapersOf(input: CommandInput) {
+  const { exam, exercise } = input.options as { exam?: string; exercise?: string };
+  if (exam && exercise) throw new UsageError('--exam and --exercise are mutually exclusive');
+  const query = { state: input.options.state as string | undefined, ...paging(input) };
+  if (exam) return call('listExamAnswerPapers', { path: { examination_token: exam }, query });
+  if (exercise) return call('listExerciseAnswerPapers', { path: { exercise_token: exercise }, query });
+  throw new UsageError('one of --exam <exam> or --exercise <exercise> is required');
+}
 
 /**
  * An answer paper as a person scans it: who, which attempt, and how it went.
@@ -237,7 +278,8 @@ function answerPapersForReading(body: unknown): unknown {
       state: row.state,
       score: typeof row.score === 'number' ? `${row.score}/${row.total_score}` : row.score,
       passed: row.passed,
-      submitted_at: row.submitted_at
+      submitted_at: row.submitted_at,
+      ...Object.fromEntries(PRACTICE_COLUMNS.filter((key) => key in row).map((key) => [key, row[key]]))
     };
   });
 }
@@ -299,8 +341,8 @@ export const EXAM: readonly Command[] = [
     path: ['exam', 'bank', 'delete'],
     summary: 'Delete a question bank and its questions',
     description:
-      'Refused while an exam still draws from it, and the refusal names the exams: change their rules or ' +
-      'delete them first.',
+      'Refused while an exam or an exercise still draws from it, and the refusal names them: change the banks ' +
+      'they use or delete them first.',
     args: [BANK_ARG],
     options: [YES_OPTION],
     request: (input) => {
@@ -456,15 +498,87 @@ export const EXAM: readonly Command[] = [
     examples: ['jinshuju exam delete Ex4mT7 --yes']
   },
   {
-    path: ['exam', 'answer-paper', 'list'],
-    summary: 'List the answer papers of an exam: who took it, which attempt, and how they scored',
+    path: ['exam', 'exercise', 'list'],
+    summary: 'List exercises, the most recently changed first',
+    options: [...PAGINATION_OPTIONS],
+    request: (input) => call('listExercises', { query: paging(input) }),
+    paginate: LISTING,
+    examples: ['jinshuju exam exercise list']
+  },
+  {
+    path: ['exam', 'exercise', 'get'],
+    summary: 'Show an exercise: its settings, its question banks and how many questions they hold',
+    description: 'questions_count is how many questions its question banks hold now; one round goes through them all.',
+    args: [EXERCISE_ARG],
+    request: (input) => call('getExercise', { path: { token: input.args.exercise } }),
+    examples: ['jinshuju exam exercise get Lx5vB8']
+  },
+  {
+    path: ['exam', 'exercise', 'create'],
+    body: { cases: [{ target: { operation: 'createExercise' } }] },
+    summary: 'Create an exercise that has people practise question banks set by set',
     description:
-      'One row per attempt, the most recently started first. The name and number are as the examinee filled ' +
-      'them in. score leaves out short answers, which are not marked. score and passed are empty until the ' +
-      'paper is handed in; passed stays empty when the exam has no pass score or the paper has short answers ' +
-      '(needs_marking under --output json).',
+      'No question comes up twice for an examinee until all have come up; then another round starts. A set has ' +
+      'questions_per_set questions, and the last of a round what is left. sets_per_day is how many sets an ' +
+      'examinee may start a day, by Beijing time; left out, there is no limit. question_order is sequential, ' +
+      'as the questions stand in the banks, one bank after another (the default), or random. Each question is worth 1.',
+    options: [JSON_OPTION],
+    payload: EXERCISE_PAYLOAD,
+    request: (input) => call('createExercise', { body: payload(input) }),
+    examples: [
+      'jinshuju exam exercise create --json \'{"name":"每日消防练习","question_banks":["aB3dE5"],' +
+        '"questions_per_set":10,"sets_per_day":1,"question_order":"sequential"}\''
+    ]
+  },
+  {
+    path: ['exam', 'exercise', 'edit'],
+    body: { cases: [{ target: { operation: 'updateExercise' } }] },
+    summary: 'Edit an exercise',
+    description:
+      'Only the keys sent change. question_banks replaces them all, so send every bank to keep; sets_per_day ' +
+      'null takes the limit off. A set already started keeps its questions.',
+    args: [EXERCISE_ARG],
+    options: [JSON_OPTION],
+    request: (input) => call('updateExercise', { path: { token: input.args.exercise }, body: payload(input) }),
+    examples: [
+      'jinshuju exam exercise edit Lx5vB8 --json \'{"question_banks":["aB3dE5","cD4fG6"],"sets_per_day":null}\''
+    ]
+  },
+  {
+    path: ['exam', 'exercise', 'delete'],
+    summary: 'Delete an exercise; its question banks stay',
+    args: [EXERCISE_ARG],
+    options: [YES_OPTION],
+    request: (input) => {
+      confirmed(input, `Deleting exercise ${input.args.exercise}`);
+      return call('deleteExercise', { path: { token: input.args.exercise } });
+    },
+    examples: ['jinshuju exam exercise delete Lx5vB8 --yes']
+  },
+  {
+    path: ['exam', 'answer-paper', 'list'],
+    summary: 'List the answer papers of an exam or an exercise: who, which attempt, and how they scored',
+    description:
+      'Takes --exam or --exercise, one of them. One row per attempt at the exam, or per set of the exercise, ' +
+      'the most recently started first. The name and number are as the examinee filled them in. score leaves ' +
+      'out short answers, which are not marked. score and passed are empty until the paper is handed in; ' +
+      'passed stays empty for an exercise, when the exam has no pass score, or when the paper has short answers ' +
+      '(needs_marking under --output json). A set of an exercise also has practised_on, the day it counts for; ' +
+      'round, which pass through all the questions; and wrong_only, true when it retries the questions ' +
+      'answered wrong, which counts neither as a set of the day nor for the round.',
     options: [
-      { name: '--exam', type: 'string', placeholder: '<exam>', description: 'Exam token, from `jinshuju exam list`' },
+      {
+        name: '--exam',
+        type: 'string',
+        placeholder: '<exam>',
+        description: 'Exam token, from `jinshuju exam list`; or name an exercise'
+      },
+      {
+        name: '--exercise',
+        type: 'string',
+        placeholder: '<exercise>',
+        description: 'Exercise token, from `jinshuju exam exercise list`'
+      },
       {
         name: '--state',
         type: 'string',
@@ -474,22 +588,22 @@ export const EXAM: readonly Command[] = [
       },
       ...PAGINATION_OPTIONS
     ],
-    request: (input) =>
-      call('listExamAnswerPapers', {
-        path: { examination_token: requiredOption(input, 'exam') },
-        query: { state: input.options.state as string | undefined, ...paging(input) }
-      }),
+    request: answerPapersOf,
     paginate: LISTING,
     render: answerPapersForReading,
     text: { columns: ANSWER_PAPER_COLUMNS },
-    examples: ['jinshuju exam answer-paper list --exam Ex4mT7 --state submitted']
+    examples: [
+      'jinshuju exam answer-paper list --exam Ex4mT7 --state submitted',
+      'jinshuju exam answer-paper list --exercise Lx5vB8'
+    ]
   },
   {
     path: ['exam', 'answer-paper', 'get'],
     summary: 'Show an answer paper: each question it drew, the answer given, the correct one and the score',
     description:
-      'The questions are as they were when drawn, whatever has changed in the bank since. answer is empty for a ' +
-      'question left blank, and score for one that is not marked: a short answer, or any before the paper is handed in.',
+      'Takes an answer paper of an exam or of an exercise alike. The questions are as they were when drawn, ' +
+      'whatever has changed in the bank since. answer is empty for a question left blank, and score for one ' +
+      'that is not marked: a short answer, or any before the paper is handed in.',
     args: [ANSWER_PAPER_ARG],
     request: (input) => call('getExamAnswerPaper', { path: { token: input.args['answer-paper'] } }),
     render: answerPaperForReading,

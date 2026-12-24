@@ -394,6 +394,16 @@ jinshuju exam answer-paper list --exam Ex4mT7 --state submitted   # who took it,
 jinshuju exam answer-paper get Ap3kR7xQ2m               # each question, the answer given and the correct one
 ```
 
+An exercise (练习册) draws from question banks too, for people to practise set
+by set and day by day. No question comes up twice for anyone until all have
+come up; then another round starts.
+
+```bash
+jinshuju exam exercise create --json '{"name":"每日消防练习","question_banks":["aB3dE5"],"questions_per_set":10,"sets_per_day":1,"question_order":"sequential"}'
+jinshuju exam exercise edit Lx5vB8 --json '{"sets_per_day":null}'   # null takes the limit off
+jinshuju exam answer-paper list --exercise Lx5vB8       # who practised which day, and how they scored
+```
+
 `exam question add` takes a list of questions, or `{"questions": [...]}`, of any
 length, and sends them in order, 500 to a request. Every question is checked
 first, and one that does not pass keeps all of them from being sent. A request
@@ -404,7 +414,8 @@ keeps both, so go on from where it stopped rather than from the top.
 
 An answer paper's score leaves out short answers, which are not marked. Its
 `score` and `passed` are empty, not 0 or false, until it is handed in, and
-`passed` stays so when the exam has no pass score or the paper has short answers.
+`passed` stays so for an exercise, when the exam has no pass score, or when the
+paper has short answers.
 
 ## Routines (自动任务)
 

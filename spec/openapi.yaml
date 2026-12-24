@@ -99,7 +99,7 @@ tags:
 - name: Folders
   description: Folders.
 - name: Exam
-  description: 'Exams: question banks, their questions, and examinations that draw from them.'
+  description: 'Exams: question banks, their questions, and the examinations and exercises that draw from them.'
 - name: Artifacts
   description: Artifacts Jiri delivered in its conversations, and their versions. Each can be downloaded; only an HTML artifact also has a share link, and who can open it is set here.
 - name: Templates
@@ -8350,7 +8350,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: An examination still draws from the question bank; `errors` names it
+          description: An examination or exercise still draws from the question bank; `errors` names it
           content:
             application/json:
               schema:
@@ -8847,6 +8847,250 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  "/exam/exercises":
+    get:
+      tags:
+      - Exam
+      summary: List exercises
+      operationId: listExercises
+      description: |
+        The current user's exercises, the most recently changed first.
+        OAuth scope: forms
+      parameters:
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/OffsetNext'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/EntriesSkip'
+      responses:
+        '200':
+          description: Exercise list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamExerciseListResponse'
+        '400':
+          description: The paging parameters are invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Exam
+      summary: Create an exercise
+      operationId: createExercise
+      description: |
+        Creates an exercise that has its examinees practise the questions of some question banks, set by set and day by day.
+        OAuth scope: forms
+        - No question comes up twice for an examinee until all have come up; then another round starts. The last set of a round is what is left of it, so it may be shorter.
+        - The questions an examinee last answered wrong can be practised again apart from the sets, as often as they like.
+        - Handing in a set shows the score, the correct answers and the explanations. Each question is worth 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamExerciseInput'
+            example:
+              name: Daily fire safety practice
+              question_banks:
+              - aB3dE5
+              questions_per_set: 10
+              sets_per_day: 1
+              question_order: sequential
+      responses:
+        '201':
+          description: The exercise
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamExercise'
+        '400':
+          description: The body is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: The exercise was not saved, for example a question bank does not exist; `errors` says what to change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/exercises/{token}":
+    parameters:
+    - name: token
+      in: path
+      required: true
+      description: The exercise's `token`
+      schema:
+        type: string
+    get:
+      tags:
+      - Exam
+      summary: Show an exercise
+      operationId: getExercise
+      description: |
+        Returns the exercise and how many questions its question banks hold now.
+        OAuth scope: forms
+      responses:
+        '200':
+          description: The exercise
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamExercise'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The exercise does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Exam
+      summary: Change an exercise
+      operationId: updateExercise
+      description: |
+        Changes the keys sent; null clears `sets_per_day`. `question_banks` replaces them all, so send every one to keep. A set already started keeps its questions.
+        OAuth scope: forms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamExerciseUpdateInput'
+      responses:
+        '200':
+          description: The exercise after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamExercise'
+        '400':
+          description: The body is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The exercise does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: The exercise was not saved; `errors` says what to change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - Exam
+      summary: Delete an exercise
+      operationId: deleteExercise
+      description: |
+        Deletes the exercise; its question banks stay.
+        OAuth scope: forms
+      responses:
+        '200':
+          description: The deleted exercise's token
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - token
+                properties:
+                  token:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The exercise does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  "/exam/exercises/{exercise_token}/answer_papers":
+    parameters:
+    - name: exercise_token
+      in: path
+      required: true
+      description: The exercise's `token`
+      schema:
+        type: string
+    get:
+      tags:
+      - Exam
+      summary: List an exercise's answer papers
+      operationId: listExerciseAnswerPapers
+      description: |
+        Who practised which day and how they scored, the most recently started first; one row per set, with `practised_on`, `round` and `wrong_only`.
+        OAuth scope: read_entries
+      parameters:
+      - name: state
+        in: query
+        schema:
+          $ref: '#/components/schemas/ExamAnswerPaperState'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/OffsetNext'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/EntriesSkip'
+      responses:
+        '200':
+          description: Answer paper list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamAnswerPaperListResponse'
+        '400':
+          description: The state or a paging parameter is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The exercise does not exist or is not the current user's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   "/exam/answer_papers/{token}":
     parameters:
     - name: token
@@ -8861,7 +9105,7 @@ paths:
       summary: Show an answer paper
       operationId: getExamAnswerPaper
       description: |
-        One attempt with every question it drew, the examinee's answer, the correct one and the score.
+        One attempt at an examination, or one set of an exercise, with every question it drew, the examinee's answer, the correct one and the score.
         OAuth scope: read_entries
       responses:
         '200':
@@ -8875,7 +9119,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: The answer paper does not exist or its examination is not the current user's
+          description: The answer paper does not exist or its examination or exercise is not the current user's
           content:
             application/json:
               schema:
@@ -13240,6 +13484,152 @@ components:
         paper:
           $ref: '#/components/schemas/ExamPaperInput'
       additionalProperties: false
+    ExamExerciseListResponse:
+      type: object
+      required:
+      - total
+      - count
+      - data
+      - next
+      properties:
+        total:
+          type: integer
+        count:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamExerciseSummary'
+        next:
+          type:
+          - integer
+          - 'null'
+          description: The next page's row offset; null on the last page
+    ExamExerciseSummary:
+      type: object
+      required:
+      - token
+      - name
+      - description
+      - question_banks
+      - questions_per_set
+      - sets_per_day
+      - question_order
+      - created_at
+      - updated_at
+      properties:
+        token:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        question_banks:
+          type: array
+          description: The question banks' `token`s
+          items:
+            type: string
+        questions_per_set:
+          type: integer
+        sets_per_day:
+          type:
+          - integer
+          - 'null'
+        question_order:
+          $ref: '#/components/schemas/ExamQuestionOrder'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ExamExercise:
+      allOf:
+      - $ref: '#/components/schemas/ExamExerciseSummary'
+      - type: object
+        required:
+        - questions_count
+        properties:
+          questions_count:
+            type: integer
+            description: How many questions the question banks hold now; one round goes through them all
+    ExamQuestionOrder:
+      type: string
+      enum:
+      - sequential
+      - random
+      description: Whether questions come up as they stand in the question banks, one bank after another, or at random
+    ExamExerciseInput:
+      type: object
+      required:
+      - name
+      - question_banks
+      - questions_per_set
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 10000
+          description: Shown to examinees before they start
+        question_banks:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          description: The `token`s of the current user's question banks to practise, in order
+          items:
+            type: string
+        questions_per_set:
+          type: integer
+          minimum: 1
+          maximum: 100
+        sets_per_day:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 100
+          description: How many sets each examinee may start a day, by Beijing time; without it, no limit
+        question_order:
+          $ref: '#/components/schemas/ExamQuestionOrder'
+      additionalProperties: false
+    ExamExerciseUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 10000
+        question_banks:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+        questions_per_set:
+          type: integer
+          minimum: 1
+          maximum: 100
+        sets_per_day:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 100
+        question_order:
+          $ref: '#/components/schemas/ExamQuestionOrder'
+      additionalProperties: false
     ExamAnswerPaperState:
       type: string
       enum:
@@ -13297,7 +13687,7 @@ components:
               type: string
         attempt:
           type: integer
-          description: Which attempt of this examinee, from 1
+          description: Which attempt of this examinee at the examination, or which of their sets of the exercise, from 1
         state:
           $ref: '#/components/schemas/ExamAnswerPaperState'
         started_at:
@@ -13339,6 +13729,16 @@ components:
           - boolean
           - 'null'
           description: Whether the paper has short answers; null until submitted
+        practised_on:
+          type: string
+          format: date
+          description: Only for a set of an exercise; the day it counts for, by Beijing time
+        round:
+          type: integer
+          description: Only for a set of an exercise; which pass through all its questions, from 1
+        wrong_only:
+          type: boolean
+          description: Only for a set of an exercise; true when it retries the questions answered wrong, which counts neither as a set of the day nor for the round
     ExamAnswerPaper:
       allOf:
       - $ref: '#/components/schemas/ExamAnswerPaperSummary'

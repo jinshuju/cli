@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-23';
+export const SPEC_DATE: string | undefined = '2026-12-24';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -32,6 +32,7 @@ export type OperationId =
   | 'createEntryImport'
   | 'createEntryLegacy'
   | 'createExamination'
+  | 'createExercise'
   | 'createExtendedAttribute'
   | 'createFillFormEntry'
   | 'createFillPseudoFormEntry'
@@ -68,6 +69,7 @@ export type OperationId =
   | 'deleteEntry'
   | 'deleteEntryComment'
   | 'deleteExamination'
+  | 'deleteExercise'
   | 'deleteExtendedAttribute'
   | 'deleteForm'
   | 'deleteFormCooperator'
@@ -109,6 +111,7 @@ export type OperationId =
   | 'getEvaluationSetting'
   | 'getExamAnswerPaper'
   | 'getExamination'
+  | 'getExercise'
   | 'getFieldType'
   | 'getFillFormPage'
   | 'getFillPseudoFormPage'
@@ -154,6 +157,8 @@ export type OperationId =
   | 'listEntryComments'
   | 'listExamAnswerPapers'
   | 'listExaminations'
+  | 'listExerciseAnswerPapers'
+  | 'listExercises'
   | 'listExtendedAttributes'
   | 'listFieldRules'
   | 'listFieldTypes'
@@ -245,6 +250,7 @@ export type OperationId =
   | 'updateEntryViaPost'
   | 'updateEvaluationSetting'
   | 'updateExamination'
+  | 'updateExercise'
   | 'updateForm'
   | 'updateFormCooperator'
   | 'updateFormSetting'
@@ -588,6 +594,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     parameters: [],
     body: { required: true, content: { 'application/json': { $ref: 'ExamExaminationInput' } } }
   },
+  createExercise: {
+    method: 'POST',
+    path: '/exam/exercises',
+    parameters: [],
+    body: { required: true, content: { 'application/json': { $ref: 'ExamExerciseInput' } } }
+  },
   createExtendedAttribute: {
     method: 'POST',
     path: '/forms/{form_token}/extended_attributes',
@@ -921,6 +933,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/exam/examinations/{token}',
     parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
   },
+  deleteExercise: {
+    method: 'DELETE',
+    path: '/exam/exercises/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
+  },
   deleteExtendedAttribute: {
     method: 'DELETE',
     path: '/forms/{form_token}/extended_attributes/{id}',
@@ -1251,6 +1268,11 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
   getExamination: {
     method: 'GET',
     path: '/exam/examinations/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
+  },
+  getExercise: {
+    method: 'GET',
+    path: '/exam/exercises/{token}',
     parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }]
   },
   getFieldType: {
@@ -1590,6 +1612,28 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
   listExaminations: {
     method: 'GET',
     path: '/exam/examinations',
+    parameters: [
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
+  listExerciseAnswerPapers: {
+    method: 'GET',
+    path: '/exam/exercises/{exercise_token}/answer_papers',
+    parameters: [
+      { name: 'exercise_token', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'state', in: 'query', schema: { $ref: 'ExamAnswerPaperState' } },
+      { name: 'limit', in: 'query', schema: { type: 'integer' } },
+      { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      { name: 'skip', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 10000 } }
+    ]
+  },
+  listExercises: {
+    method: 'GET',
+    path: '/exam/exercises',
     parameters: [
       { name: 'limit', in: 'query', schema: { type: 'integer' } },
       { name: 'next', in: 'query', schema: { type: 'integer', minimum: 0 } },
@@ -2633,6 +2677,12 @@ export const OPERATIONS: { readonly [id in OperationId]: Operation } = {
     path: '/exam/examinations/{token}',
     parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
     body: { required: true, content: { 'application/json': { $ref: 'ExamExaminationUpdateInput' } } }
+  },
+  updateExercise: {
+    method: 'PATCH',
+    path: '/exam/exercises/{token}',
+    parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }],
+    body: { required: true, content: { 'application/json': { $ref: 'ExamExerciseUpdateInput' } } }
   },
   updateForm: {
     method: 'PATCH',
@@ -4322,6 +4372,31 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     },
     additionalProperties: false
   },
+  ExamExerciseInput: {
+    type: 'object',
+    required: ['name', 'question_banks', 'questions_per_set'],
+    properties: {
+      name: { type: 'string', maxLength: 100 },
+      description: { type: ['string', 'null'], maxLength: 10000 },
+      question_banks: { type: 'array', minItems: 1, maxItems: 20, uniqueItems: true, items: { type: 'string' } },
+      questions_per_set: { type: 'integer', minimum: 1, maximum: 100 },
+      sets_per_day: { type: ['integer', 'null'], minimum: 1, maximum: 100 },
+      question_order: { $ref: 'ExamQuestionOrder' }
+    },
+    additionalProperties: false
+  },
+  ExamExerciseUpdateInput: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', maxLength: 100 },
+      description: { type: ['string', 'null'], maxLength: 10000 },
+      question_banks: { type: 'array', minItems: 1, maxItems: 20, uniqueItems: true, items: { type: 'string' } },
+      questions_per_set: { type: 'integer', minimum: 1, maximum: 100 },
+      sets_per_day: { type: ['integer', 'null'], minimum: 1, maximum: 100 },
+      question_order: { $ref: 'ExamQuestionOrder' }
+    },
+    additionalProperties: false
+  },
   ExamFixedRuleInput: {
     type: 'object',
     required: ['type', 'question_ids', 'score'],
@@ -4370,6 +4445,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
     additionalProperties: false
   },
   ExamQuestionLevel: { type: 'string', enum: ['easy', 'normal', 'hard'] },
+  ExamQuestionOrder: { type: 'string', enum: ['sequential', 'random'] },
   ExamQuestionType: {
     type: 'string',
     enum: ['single_choice', 'multiple_choice', 'true_or_false', 'fill_in_blank', 'short_answer']

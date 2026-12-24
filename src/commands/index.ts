@@ -105,7 +105,7 @@ export const RESOURCES: readonly Resource[] = [
   },
   {
     name: 'exam',
-    summary: 'Exams (考试): question banks, their questions, exams drawn from them, and answer papers',
+    summary: 'Exams (考试) and exercises (练习册): question banks, what draws from them, and answer papers',
     note: EXAM_NOTE
   },
   {
