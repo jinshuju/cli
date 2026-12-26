@@ -7,7 +7,7 @@ import type { Operation, Schema } from '../spec.js';
 export const BASE_PATH = '/api/v1';
 
 /** The day spec/openapi.yaml was fetched from the API, when scripts/fetch-spec.mjs recorded it. */
-export const SPEC_DATE: string | undefined = '2026-12-23';
+export const SPEC_DATE: string | undefined = '2026-12-26';
 
 export type OperationId =
   | 'aggregateEntries'
@@ -5052,6 +5052,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
         }
       },
       related_form_token: { type: 'string' },
+      display_api_code: { type: ['string', 'null'] },
       paired: { type: 'boolean' },
       related_label: { type: ['string', 'null'] },
       relation_field_api_code: { type: ['string', 'null'] },
@@ -7306,6 +7307,7 @@ export const SCHEMAS: { readonly [name: string]: Schema } = {
       private: { type: 'boolean' },
       position: { type: 'integer', minimum: 0 },
       related_form_token: { type: 'string' },
+      display_api_code: { type: ['string', 'null'] },
       paired: { type: 'boolean' },
       related_label: { type: ['string', 'null'] },
       raw_label: { type: ['string', 'null'] }
