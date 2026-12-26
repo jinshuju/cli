@@ -10352,7 +10352,7 @@ paths:
         '402':
           $ref: '#/components/responses/PaymentRequired'
         '403':
-          description: The fill page is not open
+          description: The fill page is not open, or the form belongs to a Jiri template
           content:
             application/json:
               schema:
@@ -10458,7 +10458,7 @@ paths:
         '402':
           $ref: '#/components/responses/PaymentRequired'
         '403':
-          description: The fill page is not open
+          description: The fill page is not open, or the form belongs to a Jiri template
           content:
             application/json:
               schema:
@@ -10571,7 +10571,7 @@ paths:
         '402':
           $ref: '#/components/responses/PaymentRequired'
         '403':
-          description: The fill page is not open; `status` says why
+          description: The fill page is not open, `status` says why; or the form belongs to a Jiri template
           content:
             application/json:
               schema:
@@ -14192,7 +14192,7 @@ components:
           type:
           - string
           - 'null'
-          description: Keeps the identity of the item on edit; when left out, an existing item is matched by name
+          description: Keeps the identity of the item on edit; when left out, an existing item is matched by name. Cannot contain `.` or start with `$`
         description:
           type:
           - string
@@ -14260,7 +14260,7 @@ components:
                 type:
                 - string
                 - 'null'
-                description: Keeps the identity on edit
+                description: Keeps the identity on edit; cannot contain `.` or start with `$`
               label:
                 type: string
                 description: Dimension name, such as `尺寸`
@@ -14279,7 +14279,7 @@ components:
                       type:
                       - string
                       - 'null'
-                      description: Generated when left out; customized marks a custom amount option
+                      description: A code without `.`, not the text buyers see; generated for a new option when left out. customized marks a custom amount option
           description: Specification dimensions; [] for none
         skus:
           type: array
@@ -16275,6 +16275,11 @@ components:
         related_form_token:
           type: string
           description: Token of the related table; must be another table, and you need manage permission on it
+        display_api_code:
+          type:
+          - string
+          - 'null'
+          description: 'api_code, in the related table, of the column its rows are shown and searched by: a text, number, mobile, email, sequence, single choice or formula column. Defaults to the first such column'
         paired:
           type: boolean
           description: Two-way relation, on by default; when on, a reverse column is created in the related table
@@ -29865,7 +29870,7 @@ components:
           type:
           - boolean
           - 'null'
-          description: Takes effect on relation columns only and is ignored on others. When true, no list is shown and a filler must type to find a related record; a single-line text, multi-line text, name, mobile, email, telephone, ID card, link or serial number display column must match the typed value in full
+          description: Takes effect on relation columns only and is ignored on others. When true, no list is shown and a filler must type to find a related record; a single-line text, multi-line text, name, mobile, email, telephone, ID card, link, serial number, single choice or text-result formula display column must match the typed value in full
       additionalProperties: false
     EntryImportInput:
       type: object
@@ -33217,7 +33222,7 @@ components:
           type:
           - string
           - 'null'
-          description: Keeps the identity of the item on edit; when left out, an existing item is matched by name
+          description: Keeps the identity of the item on edit; when left out, an existing item is matched by name. Cannot contain `.` or start with `$`
         description:
           type:
           - string
@@ -33285,7 +33290,7 @@ components:
                 type:
                 - string
                 - 'null'
-                description: Keeps the identity on edit
+                description: Keeps the identity on edit; cannot contain `.` or start with `$`
               label:
                 type: string
                 description: Dimension name, such as `尺寸`
@@ -33304,7 +33309,7 @@ components:
                       type:
                       - string
                       - 'null'
-                      description: Generated when left out; customized marks a custom amount option
+                      description: A code without `.`, not the text buyers see; generated for a new option when left out. customized marks a custom amount option
           description: Specification dimensions; [] for none
         skus:
           type: array
@@ -36204,6 +36209,11 @@ components:
         related_form_token:
           type: string
           description: Token of the related table; must be another table, and you need manage permission on it
+        display_api_code:
+          type:
+          - string
+          - 'null'
+          description: 'api_code, in the related table, of the column its rows are shown and searched by: a text, number, mobile, email, sequence, single choice or formula column. Defaults to the first such column'
         paired:
           type: boolean
           description: Two-way relation, on by default; when on, a reverse column is created in the related table
@@ -42475,6 +42485,7 @@ components:
       - notes
       - private
       - related_form_token
+      - display_api_code
       - paired
       - related_label
       - api_code_alias
@@ -42497,6 +42508,10 @@ components:
           type: boolean
         related_form_token:
           type: string
+        display_api_code:
+          type:
+          - string
+          - 'null'
         paired:
           type: boolean
         related_label:
