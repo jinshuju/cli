@@ -2153,7 +2153,7 @@ paths:
       - name: status
         in: query
         required: false
-        description: Return only the notifications in this status
+        description: Return only the notifications in this status. An SMS the provider accepted but still waiting for its delivery receipt is `WAITING` too
         schema:
           type: string
           enum:
@@ -4384,7 +4384,7 @@ paths:
       tags:
       - Views
       summary: Update a view of a form
-      description: 'Updates the view''s configuration; PUT is accepted too. Only the keys present in the request are updated: an empty array for filter clears the filters, and leaving filter out keeps them unchanged; when kanban_group_by_api_code changes and kanban_group_order / kanban_hidden_groups are not passed with it, those two lists reset to their defaults. Cooperators can change the configuration of a view visible to cooperators, but only the view''s creator can switch visibility, otherwise returns 403; a view whose view_scope is form cannot switch visibility. Returns 422 when filter is invalid or model validation fails. field_overrides replaces the fill item settings as a whole; form views have the same permission requirements and parameter limits as on create. OAuth scope: forms'
+      description: 'Updates the view''s configuration; PUT is accepted too. Only the keys present in the request are updated: an empty array for filter clears the filters, and leaving filter out keeps them unchanged; when kanban_group_by_api_code changes and kanban_group_order / kanban_hidden_groups are not passed with it, those two lists reset to their defaults. Cooperators can change the configuration of a view visible to cooperators, but only the view''s creator can switch visibility, otherwise returns 403; a view whose view_scope is form cannot switch visibility. Returns 422 when filter is invalid or model validation fails. field_overrides is merged by column: send only what changes; form views have the same permission requirements and parameter limits as on create. OAuth scope: forms'
       operationId: updateFormView
       requestBody:
         required: true
@@ -4924,7 +4924,7 @@ paths:
       operationId: getEntryImport
       description: |
         Returns the progress and result of an entry import job. While `status` is `pending` / `running`, the job is still in progress, and `processed_rows` and `total_rows` can be used to show progress;
-        `success` / `failed` / `cancelled` are final states; `imported_count` / `skip_count` / `invalid_count` are the numbers of rows written, skipped and failing validation, `warnings` holds per-row notices, and `error_message` is why the job failed.
+        `success` / `failed` / `cancelled` are final states; `imported_count` / `skip_count` / `invalid_count` are the numbers of rows written, skipped and failing validation, `warnings` holds notices such as the values left out because they are not among the choices of a field (shown only to the user who started the import), and `error_message` is why the job failed.
         A job can be read only through the form it imports into: when the id does not exist, is not a valid id, or belongs to another form, returns 404 `Import job not found for this form — check the id, and that it belongs to this form.`.
         Returns 404 `Form not found` when the form does not exist or is not accessible to the current caller.
 
@@ -5200,7 +5200,7 @@ paths:
         Lists the sending result of each mobile number an SMS task sent to.
         OAuth scope: read_entries
       parameters:
-      - $ref: '#/components/parameters/EntryTaskActivityStatus'
+      - $ref: '#/components/parameters/SMSTaskActivityStatus'
       - name: mobile
         in: query
         required: false
@@ -5247,6 +5247,7 @@ paths:
         Picks the entries that resending an SMS task would send to and counts the messages it would charge, without sending anything.
         OAuth scope: read_entries
         - The entries are the task's entries with the `status` result in its sending results, narrowed by `filters` / `keyword` / `view_token`; no other entry is ever picked.
+        - `SUCCESS` also picks an SMS its sending results show as `WAITING`.
         - An entry holding several numbers is picked when any of them got that result, and is sent to on all of them.
         - `POST /forms/{form_token}/sms_tasks/{id}/resend` with the same parameters picks the entries again when it runs, so its count changes if they changed in between.
         - A cooperator picks only the entries visible to their role.
@@ -5297,6 +5298,7 @@ paths:
         - Estimate first with `GET /forms/{form_token}/sms_tasks/{id}/resend/estimate` and send with the same parameters; the entries are picked again when this runs.
         - The new task keeps the original's template, `entry_field` and `placeholder_keys` and is sent as by `POST /forms/{form_token}/sms_tasks`; the original task is left unchanged.
         - Sent messages cannot be recalled, and retrying a request that succeeded sends again.
+        - `status` `SUCCESS` also picks an SMS the task's sending results show as `WAITING`.
       requestBody:
         required: true
         content:
@@ -7914,9 +7916,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishedArtifactError'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'The artifact''s creator has to bind a mobile number before a page only its members open gives its link, one given before included, which still opens: the current user (`mobile_unbound`) or another member (`artifact_creator_mobile_unbound`, or `form_creator_mobile_unbound` when they created a form the page writes to as well); on a plan without online links this is answered before `paid_plan_required`, for a page open to others too. Or the OAuth token lacks its scope'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedArtifactError'
         '404':
-          description: The artifact does not exist or the current user is not one of its members, or it has no share yet and the current user only views it (`not_shared`)
+          description: The artifact does not exist or the current user is not one of its members, or it has no share yet and the current user only views it or it is a multi-file project never published (`not_shared`)
           content:
             application/json:
               schema:
@@ -7938,6 +7944,7 @@ paths:
         Sets who can open the share link and which version it shows; only the artifact's creator and managers can.
         OAuth scope: artifacts
         - `version_id` is required unless `allowed_audience` is `private`; without it the request is refused (`version_required`) and nothing is published
+        - A website kept as a multi-file project is shared by its members on its own page; here it can only be set to `private`
       requestBody:
         required: true
         content:
@@ -7966,13 +7973,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishedArtifactError'
         '403':
-          description: The current user only views the artifact (`manager_required`), sharing beyond `private` is not open to this account, the page shows data from a form the current user does not manage (`data_grant_forbidden`), or the OAuth token lacks its scope
+          description: 'The current user only views the artifact (`manager_required`), sharing beyond `private` is not open to this account, the artifact''s creator has to bind a mobile number before it is shared beyond `private`: the current user (`mobile_unbound`) or another member (`artifact_creator_mobile_unbound`, or `form_creator_mobile_unbound` when they created a form the page writes to as well), the page shows data from a form the current user does not manage (`data_grant_forbidden`), or the OAuth token lacks its scope'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublishedArtifactError'
         '404':
-          description: The artifact or `version_id` does not exist, or the current user is not one of the artifact's members
+          description: The artifact or `version_id` does not exist, the current user is not one of the artifact's members, or the artifact is a multi-file project never published (`not_shared`)
           content:
             application/json:
               schema:
@@ -7984,7 +7991,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublishedArtifactError'
         '422':
-          description: The version is not HTML (`not_html`), its file is gone, or it is banned (`version_banned`)
+          description: The version is not HTML (`not_html`), its file is gone, or it is banned (`version_banned`); or the artifact is a multi-file project and `allowed_audience` is not `private` (`project_share_page_only`)
           content:
             application/json:
               schema:
@@ -10352,7 +10359,7 @@ paths:
         '402':
           $ref: '#/components/responses/PaymentRequired'
         '403':
-          description: The fill page is not open
+          description: The fill page is not open, or the form belongs to a Jiri template
           content:
             application/json:
               schema:
@@ -10458,7 +10465,7 @@ paths:
         '402':
           $ref: '#/components/responses/PaymentRequired'
         '403':
-          description: The fill page is not open
+          description: The fill page is not open, or the form belongs to a Jiri template
           content:
             application/json:
               schema:
@@ -10571,7 +10578,7 @@ paths:
         '402':
           $ref: '#/components/responses/PaymentRequired'
         '403':
-          description: The fill page is not open; `status` says why
+          description: The fill page is not open, `status` says why; or the form belongs to a Jiri template
           content:
             application/json:
               schema:
@@ -11490,6 +11497,17 @@ components:
         enum:
         - SUCCESS
         - FAILED
+    SMSTaskActivityStatus:
+      name: status
+      in: query
+      required: false
+      description: Return only the records with this result; omitted, all. An SMS the provider accepted but still waiting for its delivery receipt is `WAITING` too
+      schema:
+        type: string
+        enum:
+        - SUCCESS
+        - FAILED
+        - WAITING
     EntryTaskResendStatus:
       name: status
       in: query
@@ -12624,6 +12642,30 @@ components:
           description: Present only when the form uses paid features its account's plan lacks; an unavailable paid field can prevent submissions and an unavailable setting may take no effect
           allOf:
           - $ref: '#/components/schemas/PaidFeatureRequirement'
+        visitor_blockers:
+          description: Present only when the form's own state keeps everyone who opens `url` from submitting; some may still view the form. Its absence does not promise a visitor can submit; the form's settings and `unusable_features` may still prevent it
+          allOf:
+          - $ref: '#/components/schemas/VisitorBlockers'
+    VisitorBlockers:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        required:
+        - key
+        - message
+        properties:
+          key:
+            type: string
+            enum:
+            - disabled
+            - closed
+            - not_opened
+            - creator_mobile_unbound
+            description: "`disabled`: the form or its creator was banned; `closed`: it stopped collecting, or the form view is not published; `not_opened`: outside its opening times (forms only); `creator_mobile_unbound`: the creator of the form, or of the table the form view belongs to, has no mobile number bound"
+          message:
+            type: string
+            description: Reason to show the form's manager
     FieldMap:
       type: object
       description: 'Single-key object: the key is the field''s api_code, the value is the field definition'
@@ -12709,6 +12751,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           description: When every choice gets its full quota back, as in `RadioButtonInput`. Only on form and table reads of a choice field with a limit on some choice
         hide_quota:
           type: boolean
@@ -14100,10 +14143,10 @@ components:
           - datetime
           - boolean
           -
-          description: 'How the result is shown. It follows the formula: a save that changes the formula sets it from the type of the formula''s result, as the form editor does. Only FormulaField columns take it'
+          description: 'How the result is shown. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here. Only FormulaField columns take it'
         result_display_as_date:
           type: boolean
-          description: 'Older spelling of result_display_type=datetime. It follows the formula: a save that changes the formula sets it from the type of the formula''s result, as the form editor does. Only FormulaField columns take it'
+          description: 'Older spelling of result_display_type=datetime. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here. Only FormulaField columns take it'
       allOf:
       - description: With calculable=true, every choice needs an operand_value; on a CascadeDropDown column, every last-level choice
         if:
@@ -14192,7 +14235,7 @@ components:
           type:
           - string
           - 'null'
-          description: Keeps the identity of the item on edit; when left out, an existing item is matched by name
+          description: Keeps the identity of the item on edit; when left out, an existing item is matched by name. Cannot contain `.` or start with `$`
         description:
           type:
           - string
@@ -14260,7 +14303,7 @@ components:
                 type:
                 - string
                 - 'null'
-                description: Keeps the identity on edit
+                description: Keeps the identity on edit; cannot contain `.` or start with `$`
               label:
                 type: string
                 description: Dimension name, such as `尺寸`
@@ -14279,7 +14322,7 @@ components:
                       type:
                       - string
                       - 'null'
-                      description: Generated when left out; customized marks a custom amount option
+                      description: A code without `.`, not the text buyers see; generated for a new option when left out. customized marks a custom amount option
           description: Specification dimensions; [] for none
         skus:
           type: array
@@ -14762,10 +14805,10 @@ components:
           description: Shown to a submitter outside the allowed regions; at most 40 characters
         already_closed:
           type: string
-          description: Shown on the respondent's my-entries page after the form stops accepting entries; at most 40 characters
+          description: Shown when a respondent tries to edit or delete an entry on the my-entries page after the form stops; the fill page shows not_open_show_form or not_open_hide_form instead; at most 40 characters
         not_open:
           type: string
-          description: Shown on the respondent's my-entries page before the form opens; at most 40 characters
+          description: Shown when a respondent tries to edit or delete an entry on the my-entries page before the form opens; the fill page shows not_open_show_form or not_open_hide_form instead; at most 40 characters
         not_open_show_form:
           type: string
           description: Rich text shown while the form cannot be filled in (not open yet or stopped) and `show_form_when_unavailable` is on; at most 40 characters of text, an inserted open / close time counting as 20 and a countdown as 10; embedded iframe domains must be on the allowlist
@@ -15566,7 +15609,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages; WidgetButton / WidgetContact / WidgetMap / WidgetMarquee / FormulaField / ReversedAssociation / PageBreak / SectionBreak / Divider / StyledText / ImageText / Carousel / Timer / ImageGroup / WidgetVideo take none, and neither does a table column
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it; WidgetButton / WidgetContact / WidgetMap / WidgetMarquee take none'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in; WidgetButton / WidgetContact / WidgetMap / WidgetMarquee take none'
         required:
           type: boolean
           description: Required; WidgetButton / WidgetContact / WidgetMap / WidgetMarquee take none
@@ -15631,13 +15674,13 @@ components:
           maxItems: 20
           items:
             type: string
-          description: Replaces the display fields; a display field named again keeps its settings. On a plan with form associations, adding one past its quota is refused with 402
+          description: Replaces the display fields; a display field named again keeps its settings, and an added one is masked unless the field masks none of those it has. On a plan with form associations, adding one past its quota is refused with 402
         masked_display_field_api_codes:
           type: array
           maxItems: 20
           items:
             type: string
-          description: 'Replaces the masked display fields: api_code of the display fields whose values are masked where the form shows the matched record, e.g. 138****1234; each is one of the display fields (display_field_api_codes, when sent along) and has a value to mask: a mobile, email, name, ID card or telephone field, or a table or matrix holding one; [] unmasks them all'
+          description: 'Replaces the masked display fields: api_code of the display fields whose values are masked where the form shows the matched record, e.g. 138****1234; each is one of the display fields (display_field_api_codes, when sent along) and has a value to mask: a mobile, email, name, ID card or telephone field, or a table or matrix holding one. Certificate and bank card numbers are masked on the fill page whether listed or not; [] unmasks them all'
         prompts:
           type: object
           additionalProperties:
@@ -15725,8 +15768,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -16196,10 +16240,10 @@ components:
           - datetime
           - boolean
           -
-          description: How the result is shown
+          description: 'How the result is shown. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here'
         result_display_as_date:
           type: boolean
-          description: Older spelling of result_display_type=datetime
+          description: 'Older spelling of result_display_type=datetime. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here'
         allow_multiple_items:
           type: boolean
           description: One submission can book several items
@@ -16221,7 +16265,7 @@ components:
           description: api_code of the association key fields
         privacy_safe:
           type: boolean
-          description: 'Privacy protection of the association: the fill page lists none of the associated form''s records and offers only the ones matching what the filler types, which has to be the exact value when the key is a text, name, mobile, email, telephone or ID card field, or a text, link or sequence column of a table. It masks nothing; masked_display_field_api_codes masks the values of display fields'
+          description: 'Privacy protection of the association: the fill page lists none of the associated form''s records and offers only the ones matching what the filler types, which has to be the exact value when the key is a text, name, mobile, email, telephone or ID card field, or a text, link or sequence column of a table. On by default for a new field, and always on when a key holds certificate or bank card numbers. It masks nothing; masked_display_field_api_codes masks the values of display fields'
         scope_conditions:
           type: array
           description: Conditions of a LookupField / RollupField (on columns of the related table) or of a FormAssociation (on fields of the associated form). Conditions sharing a `group_index` are joined by AND, or by OR when it is negative, and the groups are joined by OR; leaving it out is group 0. An empty array removes the conditions
@@ -16275,6 +16319,11 @@ components:
         related_form_token:
           type: string
           description: Token of the related table; must be another table, and you need manage permission on it
+        display_api_code:
+          type:
+          - string
+          - 'null'
+          description: 'api_code, in the related table, of the column its rows are shown and searched by: a text, number, mobile, email, sequence, single choice or formula column. Defaults to the first such column'
         paired:
           type: boolean
           description: Two-way relation, on by default; when on, a reverse column is created in the related table
@@ -19961,6 +20010,7 @@ components:
       required:
       - id
       - title
+      - git
       - role
       - creator
       - versions_count
@@ -19973,7 +20023,10 @@ components:
           description: The artifact's id; the share endpoints' path takes it to mean its latest version, `version_id` does not
         title:
           type: string
-          description: The latest version's file name, under the user's own name for the artifact once they renamed it
+          description: The latest version's file name, under the user's own name for the artifact once they renamed it; a project's is its name
+        git:
+          type: boolean
+          description: Whether it is a project of several files kept in git
         role:
           type: string
           enum:
@@ -19998,9 +20051,12 @@ components:
               description: Display name; one that is an email or mobile number is masked when the user is of another account
         versions_count:
           type: integer
-          description: How many versions it has
+          description: How many versions it has; a project's are its releases
         latest_version:
-          type: object
+          type:
+          - object
+          - 'null'
+          description: Null for a project not released yet
           required:
           - id
           - version
@@ -20029,7 +20085,7 @@ components:
             created_at:
               type: string
               format: date-time
-              description: When this version was delivered; the list is sorted by it
+              description: When this version was delivered; the list is sorted by it, a project by when its draft was last pushed
             delivered_by:
               type:
               - object
@@ -20049,7 +20105,7 @@ components:
               type:
               - string
               - 'null'
-              description: The Jiri conversation this version was delivered in, the last one to change the artifact, or for a version restored from an earlier one the conversation that delivered that one; null unless the current user delivered it
+              description: The Jiri conversation this version was made in. For a page restored from an earlier version, the one that made that version; for a site changed or restored outside a conversation, the last one to change it before. Null unless it is the current user's and still there
             download_url:
               type:
               - string
@@ -20165,6 +20221,7 @@ components:
       - id
       - artifact_id
       - version
+      - mobile_refusal
       - data
       properties:
         id:
@@ -20180,6 +20237,24 @@ components:
           - integer
           - 'null'
           description: The version number; null for a version stored before artifacts were numbered
+        mobile_refusal:
+          type:
+          - object
+          - 'null'
+          description: Set while the version gets no share link, one only its members open included, because its artifact's creator has to bind a mobile number
+          required:
+          - error
+          - error_description
+          properties:
+            error:
+              type: string
+              enum:
+              - mobile_unbound
+              - form_creator_mobile_unbound
+              - artifact_creator_mobile_unbound
+              description: 'Who has to bind it, always the artifact''s creator: the current user (`mobile_unbound`), another member (`artifact_creator_mobile_unbound`), or another member who created a form the page writes to as well (`form_creator_mobile_unbound`)'
+            error_description:
+              type: string
         data:
           type: array
           items:
@@ -20471,10 +20546,14 @@ components:
           - file_missing
           - invalid_audience
           - share_disabled
+          - mobile_unbound
+          - form_creator_mobile_unbound
+          - artifact_creator_mobile_unbound
           - paid_plan_required
           - internal_unavailable
           - version_banned
           - version_required
+          - project_share_page_only
           description: Why the share was refused; absent when an account access token is refused
         error_description:
           type: string
@@ -20497,8 +20576,10 @@ components:
           - internal
           - public
         url:
-          type: string
-          description: The share link
+          type:
+          - string
+          - 'null'
+          description: The share link. Null while only its members may open the page and its creator has bound no mobile number
         published_version:
           type: object
           description: The version visitors see
@@ -20519,6 +20600,22 @@ components:
             room:
               type: boolean
               description: The version connects to a room (`gd.room`), whose owner opens the share link with `login=1` to host it
+        form_mobile_refusal:
+          type:
+          - object
+          - 'null'
+          description: 'Only where one share is read or changed. The link works, but a form the published version writes to takes no entry until its creator binds a mobile number, whose is told here; null when none waits'
+          required:
+          - error
+          - error_description
+          properties:
+            error:
+              type: string
+              enum:
+              - mobile_unbound
+              - form_creator_mobile_unbound
+            error_description:
+              type: string
         banned:
           type: boolean
           description: The published version was banned for its content, so the link opens to no one until another version is published
@@ -20975,7 +21072,7 @@ components:
           type: string
           description: 'Operator, the same as the entry list filters: eq, ne, any_in, none_in, between, not_between, null, not_null, gte, gt, lte, lt, like, not_like, match, within_last; the aliases start / end / equal / not_equal are equivalent to gte / lte / eq / ne respectively. The server decides which subset each field type supports. On choice fields, eq / ne are saved as any_in / none_in and the value is turned into an array. within_last is saved as between with the matching rolling range, see value.'
         value:
-          description: 'Condition value; its type depends on the field and the operator: a two-element array for between / not_between, or on a date field one of the rolling ranges the data page offers: today, yesterday, tomorrow, this_week, last_week, this_month, last_month, next_month, last_1, last_3, last_7, last_30 (last_N runs from N days ago at 00:00 to the end of today, counted again each time the view is read); {"unit": "day", "n": 30} for within_last, where n is 1, 3, 7 or 30 and the condition is saved as between last_N; on choice fields, pass choice api_codes or choice texts, with "null" meaning not filled in; null / not_null take no value.'
+          description: 'Condition value; its type depends on the field and the operator: a two-element array for between / not_between, or on a date field one of the rolling ranges the data page offers: today, yesterday, tomorrow, this_week, last_week, this_month, last_month, next_month, last_1, last_3, last_7, last_30, next_7, next_30 (last_N runs from N days ago at 00:00 to the end of today, next_N from today at 00:00 to the end of the day N days later, both counted again each time the view is read); {"unit": "day", "n": 30} for within_last, where n is 1, 3, 7 or 30 and the condition is saved as between last_N; on choice fields, pass choice api_codes or choice texts, with "null" meaning not filled in; null / not_null take no value.'
         scope_attr:
           type: string
           enum:
@@ -21156,6 +21253,15 @@ components:
           description: Fill items checked on the fill page, in fill page order, with their effective values (returned for form views only)
           items:
             $ref: '#/components/schemas/FormViewFillItem'
+        visitor_blockers:
+          description: Present only when the state of the form view or its table keeps everyone who opens `fill_url` from submitting. Returned for a form view read, created or updated by itself, never in a list of views or in a table's `views`. Its absence does not promise a visitor can submit
+          allOf:
+          - $ref: '#/components/schemas/VisitorBlockers'
+        field_overrides:
+          type: array
+          description: Settings of every column that can be on the fill page, hidden columns included, in fill page order; can be sent back as it is. A column without settings of its own is listed with null settings, also after an empty field_overrides cleared them all (returned for form views only, to callers who can change the fill page)
+          items:
+            $ref: '#/components/schemas/FormViewFieldOverride'
     FormViewInput:
       type: object
       description: Request body to create / update a view; only the keys present are updated
@@ -21264,7 +21370,7 @@ components:
           description: Whether the fill page is published, defaults to false on create. Form views (view_type=form) only; on other view types it returns 422.
         field_overrides:
           type: array
-          description: Fill item settings, replaced as a whole; when omitted on create, every fillable column is checked in the current column order. Form views (view_type=form) only; on other view types it returns 422.
+          description: 'Settings of the columns on the fill page. On update they are merged by column: a column left out keeps its settings, and so does a key left out of a column; null clears `label`, `notes`, `private` or `privacy_safe`, `[]` clears `validations`, and an empty field_overrides clears every column, showing the hidden ones again. The first update that sends columns fixes the order of the fill page: reordering the table no longer changes it, and columns added to the table later come last. On create, a column left out is still shown, after those given; when omitted, every fillable column is checked in the current column order. Form views (view_type=form) only; on other view types it returns 422.'
           items:
             $ref: '#/components/schemas/FormViewFieldOverrideInput'
         cid:
@@ -21772,6 +21878,11 @@ components:
           type: boolean
           default: false
           description: Whether SMS verification is required (applies to mobile fields only)
+        placeholder:
+          type:
+          - string
+          - 'null'
+          description: Hint shown in the search field's empty input (applies to fields the visitor types into, not to choice, date or cascade fields)
     OpensearchSearchFieldRule:
       type: object
       required:
@@ -22173,7 +22284,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -22307,7 +22418,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -22401,7 +22512,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -22527,7 +22638,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -22596,7 +22707,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -22694,7 +22805,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -22801,7 +22912,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -22929,7 +23040,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -22977,8 +23088,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -23052,7 +23164,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23126,8 +23238,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -23215,7 +23328,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23260,8 +23373,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -23335,7 +23449,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23431,7 +23545,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23510,7 +23624,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23585,7 +23699,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23660,7 +23774,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23736,7 +23850,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23893,7 +24007,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -23947,7 +24061,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24021,7 +24135,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24084,7 +24198,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24160,7 +24274,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24233,7 +24347,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24281,7 +24395,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24336,7 +24450,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24406,8 +24520,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -24467,7 +24582,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24533,8 +24648,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -24612,7 +24728,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24675,7 +24791,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24770,7 +24886,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24906,7 +25022,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -24936,10 +25052,10 @@ components:
           - datetime
           - boolean
           -
-          description: How the result is shown
+          description: 'How the result is shown. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here'
         result_display_as_date:
           type: boolean
-          description: Older spelling of result_display_type=datetime
+          description: 'Older spelling of result_display_type=datetime. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here'
         precision:
           type:
           - integer
@@ -25029,7 +25145,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -25097,7 +25213,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -25119,7 +25235,7 @@ components:
           maxItems: 20
           items:
             type: string
-          description: 'api_code of the display fields whose values are masked where the form shows the matched record, e.g. 138****1234; each is one of the display fields (display_field_api_codes, when sent along) and has a value to mask: a mobile, email, name, ID card or telephone field, or a table or matrix holding one; none by default'
+          description: 'api_code of the display fields whose values are masked where the form shows the matched record, e.g. 138****1234; each is one of the display fields (display_field_api_codes, when sent along) and has a value to mask: a mobile, email, name, ID card or telephone field, or a table or matrix holding one. Certificate and bank card numbers are masked on the fill page whether listed or not; all display fields by default'
         prompts:
           type: object
           additionalProperties:
@@ -25139,7 +25255,7 @@ components:
           description: api_code of the association key fields
         privacy_safe:
           type: boolean
-          description: 'Privacy protection of the association: the fill page lists none of the associated form''s records and offers only the ones matching what the filler types, which has to be the exact value when the key is a text, name, mobile, email, telephone or ID card field, or a text, link or sequence column of a table. It masks nothing; masked_display_field_api_codes masks the values of display fields'
+          description: 'Privacy protection of the association: the fill page lists none of the associated form''s records and offers only the ones matching what the filler types, which has to be the exact value when the key is a text, name, mobile, email, telephone or ID card field, or a text, link or sequence column of a table. On by default for a new field, and always on when a key holds certificate or bank card numbers. It masks nothing; masked_display_field_api_codes masks the values of display fields'
         scope_conditions:
           type: array
           description: Offers only the records of the associated form that match. Conditions sharing a `group_index` are joined by AND, or by OR when it is negative, and the groups are joined by OR; leaving it out is group 0. An empty array removes the conditions and offers every record. While the field keeps conditions, a new `associated_form_token` needs them sent along
@@ -25247,7 +25363,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -25292,8 +25408,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -25357,7 +25474,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -25414,8 +25531,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -25487,7 +25605,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -25532,7 +25650,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -25792,7 +25910,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -25837,8 +25955,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -25942,7 +26061,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -26013,8 +26132,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -26144,7 +26264,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -26186,8 +26306,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -26281,7 +26402,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -26335,8 +26456,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -26456,7 +26578,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -26501,8 +26623,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -26605,7 +26728,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -26650,8 +26773,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -26754,7 +26878,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -26919,7 +27043,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -27044,7 +27168,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -27198,7 +27322,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -27307,7 +27431,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -27399,7 +27523,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -27444,8 +27568,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -27519,7 +27644,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
@@ -27564,8 +27689,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -28675,13 +28801,23 @@ components:
           description: Whether it takes `choices`
         flags:
           type: array
-          description: Supported validation flags, i.e. the boolean keys usable in `fields[]`
+          description: Boolean keys of `fields[]` that types share and this one takes. Always empty for `kind=table`, whose columns still take `private`
           items:
             type: string
             enum:
             - required
             - unique
             - other_choice_required
+            - private
+        flag_specs:
+          type: object
+          description: What each key of `flags` means, keyed by flag, as in `setting_specs`. Omitted when the type has no flags
+          additionalProperties:
+            type: object
+          examples:
+          - required:
+              type: boolean
+              description: Required
         settings:
           type: array
           description: Setting keys specific to this type (set on `fields[]`)
@@ -29825,6 +29961,49 @@ components:
         privacy_safe:
           type: boolean
           description: Whether privacy protection is on for this relation column
+    FormViewFieldOverride:
+      type: object
+      description: Settings of one column on a form view's fill page, as FormViewFieldOverrideInput takes them; null follows the column
+      required:
+      - field_api_code
+      - label
+      - notes
+      - private
+      - position
+      - validations
+      - privacy_safe
+      properties:
+        field_api_code:
+          type: string
+          description: The column's api_code
+        label:
+          type:
+          - string
+          - 'null'
+          description: Label on the fill page
+        notes:
+          type:
+          - string
+          - 'null'
+          description: Notes on the fill page
+        private:
+          type:
+          - boolean
+          - 'null'
+          description: Whether it is hidden from the fill page; null follows the table, and a lookup or rollup column with null is not shown either while its relation column is hidden
+        position:
+          type: integer
+          description: Place on the fill page, counted from 0 with hidden columns included
+        validations:
+          type: array
+          description: Validations of this fill item; `presence` marks it required
+          items:
+            type: string
+        privacy_safe:
+          type:
+          - boolean
+          - 'null'
+          description: Whether privacy protection is on; takes effect on relation columns only
     FormViewFieldOverrideInput:
       type: object
       description: Configuration of one fill item of a form view
@@ -29833,7 +30012,7 @@ components:
       properties:
         field_api_code:
           type: string
-          description: The column's api_code; the column must exist and be usable as a fill item, and cannot repeat within one request. A lookup or rollup column shown on the fill page needs its relation column not hidden
+          description: The column's api_code; the column must exist and be usable as a fill item, and cannot repeat when a view is created; on update the last one given counts. A lookup or rollup column shown on the fill page needs its relation column not hidden
         label:
           type:
           - string
@@ -29848,12 +30027,12 @@ components:
           type:
           - boolean
           - 'null'
-          description: When true, hidden from the fill page; when not passed, follows the column's own setting
+          description: When true, hidden from the fill page; while a relation column is hidden, an update hides its lookup and rollup columns too, even when it sends them back with null, and they stay hidden when the relation column is shown again, until each is passed with `private` false or null. When null, follows the column's own setting
         position:
           type:
           - integer
           - 'null'
-          description: Position on the fill page; when not passed, the array order
+          description: Place on the fill page after the change, counted from 0 with hidden columns included; the other columns shift. When null or not passed, a column keeps its place on update, and takes the array order on create
         validations:
           type: array
           description: Validations of this fill item; currently `presence` marks it required. Each must be a validation the column type supports (e.g. yes/no and formula columns cannot be made required); otherwise returns 422
@@ -29865,7 +30044,7 @@ components:
           type:
           - boolean
           - 'null'
-          description: Takes effect on relation columns only and is ignored on others. When true, no list is shown and a filler must type to find a related record; a single-line text, multi-line text, name, mobile, email, telephone, ID card, link or serial number display column must match the typed value in full
+          description: Takes effect on relation columns only and is ignored on others. When true, no list is shown and a filler must type to find a related record; a single-line text, multi-line text, name, mobile, email, telephone, ID card, link, serial number, single choice or text-result formula display column must match the typed value in full
       additionalProperties: false
     EntryImportInput:
       type: object
@@ -29990,7 +30169,7 @@ components:
           description: Rows that failed field validation
         warnings:
           type: array
-          description: Per-row messages
+          description: Notices about the import, such as the values left out because they are not among the choices of a field (shown only to the user who started the import)
           items:
             type: string
         error_message:
@@ -30288,7 +30467,7 @@ components:
           description: Number of entries in the task
         succeeded:
           type: integer
-          description: Entries sent successfully so far; returned when listing or reading tasks
+          description: Entries sent successfully so far; returned when listing or reading tasks. In an SMS task, those `WAITING` in its sending results count neither here nor in `failed`, even once the task is `all_sent`
         failed:
           type: integer
           description: Entries that failed so far; returned when listing or reading tasks
@@ -30429,15 +30608,16 @@ components:
           description: Mobile number sent to
         status:
           type: string
-          description: Sending result; see `error` when `FAILED`
+          description: Sending result; see `error` when `FAILED`. An SMS the provider accepted is `WAITING` for its delivery receipt until 5 minutes after sending, then `SUCCESS`; a failure receipt turns it `FAILED` at any time, even after `SUCCESS`
           enum:
           - SUCCESS
           - FAILED
+          - WAITING
         error:
           type:
           - string
           - 'null'
-          description: Why sending failed, e.g. the quota ran out or the number was rejected by the SMS provider; null when it succeeded
+          description: Why sending failed, e.g. the quota ran out or the number was rejected by the SMS provider; null unless `FAILED`
         created_at:
           type: string
           format: date-time
@@ -30546,7 +30726,7 @@ components:
           description: Notification id
         status:
           type: string
-          description: Sending status
+          description: Sending status. An SMS is `WAITING` while queued and, once the provider accepted it, while its delivery receipt may still come, until 5 minutes after sending; then `SUCCESS`. A failure receipt turns it `FAILED` at any time, even after `SUCCESS`
           enum:
           - SUCCESS
           - FAILED
@@ -32470,7 +32650,7 @@ components:
           description: Heading shown above `content`; do not repeat it in `content`
         content:
           type: string
-          description: Markdown text. The title becomes a `### ` heading line above it, and that whole text takes at most 4096 bytes for WeCom and 20000 for DingTalk
+          description: Markdown text. The title becomes a `### ` heading line above it, and that whole text takes at most 4096 bytes for WeCom and 20000 for DingTalk. WeCom gets text instead when there is no title or Markdown and it fits 2048 bytes; bare URLs are then links that open in the default browser, while in WeCom Markdown only `[text](url)` is a link, opening inside WeCom
         mentioned_mobile_list:
           type: array
           maxItems: 50
@@ -33217,7 +33397,7 @@ components:
           type:
           - string
           - 'null'
-          description: Keeps the identity of the item on edit; when left out, an existing item is matched by name
+          description: Keeps the identity of the item on edit; when left out, an existing item is matched by name. Cannot contain `.` or start with `$`
         description:
           type:
           - string
@@ -33285,7 +33465,7 @@ components:
                 type:
                 - string
                 - 'null'
-                description: Keeps the identity on edit
+                description: Keeps the identity on edit; cannot contain `.` or start with `$`
               label:
                 type: string
                 description: Dimension name, such as `尺寸`
@@ -33304,7 +33484,7 @@ components:
                       type:
                       - string
                       - 'null'
-                      description: Generated when left out; customized marks a custom amount option
+                      description: A code without `.`, not the text buyers see; generated for a new option when left out. customized marks a custom amount option
           description: Specification dimensions; [] for none
         skus:
           type: array
@@ -35278,7 +35458,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35337,7 +35517,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35376,8 +35556,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -35442,7 +35623,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35481,8 +35662,9 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
-          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day) or of each Monday (per_week); null for fixed'
+          description: 'When every choice gets its full quota back: never (fixed), at the start of each day (per_day), of each Monday (per_week) or of the 1st of each month (per_month); null for fixed'
         hide_quota:
           type: boolean
           description: Do not show fillers how many places a choice has left
@@ -35547,7 +35729,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35583,7 +35765,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35648,7 +35830,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35676,7 +35858,7 @@ components:
           - integer
           - 'null'
           minimum: 0
-          description: Decimal places shown, for a table column only; refused on a form field, which takes precision
+          description: Decimal places shown, for a table column only; refused on a form field, which takes precision. Left out or null, a new column gets 2
         display_as_percentage:
           type: boolean
           description: Show as a percentage; cannot be combined with thousands_separator
@@ -35763,7 +35945,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35828,7 +36010,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35882,7 +36064,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -35941,7 +36123,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -36065,7 +36247,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -36092,10 +36274,10 @@ components:
           - datetime
           - boolean
           -
-          description: How the result is shown
+          description: 'How the result is shown. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here'
         result_display_as_date:
           type: boolean
-          description: Older spelling of result_display_type=datetime
+          description: 'Older spelling of result_display_type=datetime. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here'
         precision:
           type:
           - integer
@@ -36108,7 +36290,7 @@ components:
           - integer
           - 'null'
           minimum: 0
-          description: Decimal places shown, for a table column only; refused on a form field, which takes precision
+          description: Decimal places shown, for a table column only; refused on a form field, which takes precision. Left out or null, a new column gets 2
         display_as_percentage:
           type: boolean
           description: Show as a percentage; cannot be combined with thousands_separator
@@ -36196,7 +36378,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -36204,6 +36386,11 @@ components:
         related_form_token:
           type: string
           description: Token of the related table; must be another table, and you need manage permission on it
+        display_api_code:
+          type:
+          - string
+          - 'null'
+          description: 'api_code, in the related table, of the column its rows are shown and searched by: a text, number, mobile, email, sequence, single choice or formula column. Defaults to the first such column'
         paired:
           type: boolean
           description: Two-way relation, on by default; when on, a reverse column is created in the related table
@@ -36243,7 +36430,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -37059,6 +37246,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -37194,6 +37382,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -37309,6 +37498,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -38387,6 +38577,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -38500,6 +38691,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -39220,6 +39412,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -39330,6 +39523,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -39758,6 +39952,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -39907,6 +40102,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -40031,6 +40227,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -40155,6 +40352,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -40278,6 +40476,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -40402,6 +40601,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -41085,6 +41285,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -41190,6 +41391,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -41755,6 +41957,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -41846,6 +42049,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -42475,6 +42679,7 @@ components:
       - notes
       - private
       - related_form_token
+      - display_api_code
       - paired
       - related_label
       - api_code_alias
@@ -42497,6 +42702,10 @@ components:
           type: boolean
         related_form_token:
           type: string
+        display_api_code:
+          type:
+          - string
+          - 'null'
         paired:
           type: boolean
         related_label:
@@ -43386,10 +43595,10 @@ components:
           - datetime
           - boolean
           -
-          description: 'How the result is shown. It follows the formula: a save that changes the formula sets it from the type of the formula''s result, as the form editor does. Only FormulaField columns take it'
+          description: 'How the result is shown. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here. Only FormulaField columns take it'
         result_display_as_date:
           type: boolean
-          description: 'Older spelling of result_display_type=datetime. It follows the formula: a save that changes the formula sets it from the type of the formula''s result, as the form editor does. Only FormulaField columns take it'
+          description: 'Older spelling of result_display_type=datetime. It follows the formula: a save sets it from the type of the formula''s result and replaces a value given here. Only FormulaField columns take it'
         api_code_alias:
           type:
           - string
@@ -43465,6 +43674,7 @@ components:
           - fixed
           - per_day
           - per_week
+          - per_month
           -
         hide_quota:
           type: boolean
@@ -44857,7 +45067,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -45027,7 +45237,7 @@ components:
           description: Text shown under the field label
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         position:
           type: integer
           minimum: 0
@@ -45296,7 +45506,7 @@ components:
           description: Message a filler sees in place of the default one when an answer fails a check of this field, such as required, unique (a duplicate) or a format; null or an empty string for the default messages
         private:
           type: boolean
-          description: 'Hidden field: fillers do not see it, it is not checked for required, and an exam or evaluation does not score it'
+          description: 'Hidden field: fillers do not see it, staff do in the backend, where they fill it in after submission if its type takes a value; it is not checked for required, and an exam or evaluation does not score it. Hide a field only when told that fillers must not see it or that it is filled in after submission, never because its name sounds internal; a field filled in before submitting stays visible whoever fills it in, or it cannot be filled in'
         required:
           type: boolean
           description: Required
